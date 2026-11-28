@@ -12,6 +12,7 @@ StatusNotifications=Centro de notificaciones
 StatusNetwork=Red
 StatusSound=Volumen
 StatusBattery=Batería
+StatusPluggedIn=Conectado a la corriente
 StatusApps=Mostrar u ocultar los iconos de aplicaciones
 StatusOffline=Red desconectada
 StatusWifi=Wi-Fi conectado

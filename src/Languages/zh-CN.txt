@@ -12,6 +12,7 @@ StatusNotifications=通知中心
 StatusNetwork=网络
 StatusSound=音量
 StatusBattery=电池
+StatusPluggedIn=已接通电源
 StatusApps=显示或隐藏应用图标
 StatusOffline=网络未连接
 StatusWifi=已连接 Wi-Fi

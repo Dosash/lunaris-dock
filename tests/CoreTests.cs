@@ -533,6 +533,36 @@ internal class CoreTests
         Require(!key(0x5b,true,false) && key(0x5b,false,false), "single Win recovers after a lock-screen key-up was missed");
     }
 
+    static void BatteryLevels()
+    {
+        var type = typeof(DesktopUi).Assembly.GetType("Lunaris.BatteryIndicator",true);
+        var indicator = (Grid)Activator.CreateInstance(type,true);
+        var setCharge = type.GetMethod("SetCharge",InternalInstance);
+        var body = indicator.Children.OfType<Grid>().Single();
+        var fill = body.Children.OfType<Grid>().Single();
+        var emptyText = body.Children.OfType<TextBlock>().Single();
+        var filledText = fill.Children.OfType<TextBlock>().Single();
+        var button = new Button { Content = indicator };
+        var ink = ((SolidColorBrush)filledText.Foreground).Color;
+        foreach (var foreground in new[]{Brushes.Black,Brushes.White}) {
+            button.Foreground = foreground;
+            Require(body.Background == null && emptyText.Foreground == foreground &&
+                ((SolidColorBrush)filledText.Foreground).Color == ink && ink.R < 64 && ink.G < 64 && ink.B < 64,
+                "transparent battery follows status bar lettering while digits over the fill stay dark");
+        }
+        foreach (int percent in new[]{100,20,19,10,9,0,64})
+        {
+            setCharge.Invoke(indicator,new object[]{percent});
+            var color = ((SolidColorBrush)fill.Background).Color;
+            bool expectedColor = percent < 10 ? color.R > color.G * 1.5 && color.R > color.B * 1.5
+                : percent < 20 ? color.R > color.B * 1.5 && color.G > color.B * 1.5
+                : color.G > color.R && color.G > color.B;
+            Require(expectedColor && Math.Abs(fill.Clip.Bounds.Width - body.Width * percent / 100) < .001 &&
+                emptyText.Text == percent + "%" && filledText.Text == percent + "%",
+                "battery fill, label and threshold colour at " + percent + "%");
+        }
+    }
+
     static void TrayMenuPosition()
     {
         var method = typeof(UserSettings).Assembly.GetType("Lunaris.SteamTrayMenu")
@@ -551,7 +581,7 @@ internal class CoreTests
     public static int Main()
     {
         string profile = Path.Combine(Path.GetTempPath(), "Lunaris-Core-" + Guid.NewGuid().ToString("N"));
-        try { Settings(profile); Library(); StartFolderImport(); Gestures(); Themes(); CustomThemes(); GlassRefraction(); MonitorRow(); TrayMenuPosition(); Fonts(); Catalog(); return 0; }
+        try { Settings(profile); Library(); StartFolderImport(); Gestures(); Themes(); CustomThemes(); GlassRefraction(); MonitorRow(); BatteryLevels(); TrayMenuPosition(); Fonts(); Catalog(); return 0; }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
         finally
         {

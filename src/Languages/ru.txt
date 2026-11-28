@@ -12,6 +12,7 @@ StatusNotifications=Центр уведомлений
 StatusNetwork=Сеть
 StatusSound=Громкость
 StatusBattery=Батарея
+StatusPluggedIn=Подключено к электросети
 StatusApps=Показать или скрыть значки приложений
 StatusOffline=Нет подключения к сети
 StatusWifi=Подключено к Wi-Fi

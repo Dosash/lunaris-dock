@@ -12,6 +12,7 @@ StatusNotifications=Benachrichtigungscenter
 StatusNetwork=Netzwerk
 StatusSound=Lautstärke
 StatusBattery=Akku
+StatusPluggedIn=Netzbetrieb
 StatusApps=App-Symbole ein- oder ausblenden
 StatusOffline=Keine Netzwerkverbindung
 StatusWifi=WLAN verbunden

@@ -22,6 +22,7 @@ namespace Lunaris
         private readonly TextBlock trayMessage = new TextBlock { FontSize = 12, MaxWidth = 210, Margin = new Thickness(6,0,6,0),
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         private readonly Button clock, notifications, network, sound, battery, tray, inputLanguage;
+        private readonly BatteryIndicator batteryIndicator = new BatteryIndicator();
         private readonly StatusMenus menus;
         private readonly SteamTrayMenu steamMenu = new SteamTrayMenu();
         private readonly Dictionary<string,Button> trayButtons = new Dictionary<string,Button>();
@@ -54,7 +55,8 @@ namespace Lunaris
             ((TextBlock)clock.Content).FontFamily = UiFonts.Text;
             ((TextBlock)clock.Content).FontSize = 13; ((TextBlock)clock.Content).FontWeight = FontWeights.SemiBold;
             notifications = ActionButton("Notifications","StatusNotifications","\uEA8F",29,delegate { OpenSystem('N'); });
-            battery = ActionButton("Battery","StatusBattery","\uE83F",29,delegate { OpenSystem('A'); });
+            battery = ActionButton("Battery","StatusBattery","",52,delegate { OpenSystem('A'); });
+            battery.Content = batteryIndicator;
             sound = ActionButton("Sound","StatusSound","\uE767",29,delegate { menus.OpenSound(sound); });
             network = ActionButton("Network","StatusNetwork","\uE701",29,delegate { menus.OpenNetwork(network); });
             inputLanguage = ActionButton("Language","StatusLanguage","",Double.NaN,delegate { menus.OpenLanguage(inputLanguage); });
@@ -142,7 +144,7 @@ namespace Lunaris
         private async void ReadStatus()
         {
             readingStatus = true;
-            try { status = await Task.Run(new Func<SystemStatus>(SystemStatus.Read)); if (!closed) PaintStatus(); }
+            try { status = await Task.Run(() => SystemStatus.Read(ui.Platform.Preview)); if (!closed) PaintStatus(); }
             catch (Exception ex) {
                 if (!(ex is COMException || ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException ||
                     ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is InvalidCastException)) throw;
@@ -159,8 +161,9 @@ namespace Lunaris
                 (status.Volume < 0 ? "" : " · " + status.Volume + "%"));
             battery.Visibility = status.Battery < 0 ? Visibility.Collapsed : Visibility.Visible;
             if (status.Battery >= 0) {
-                ((TextBlock)battery.Content).Text = Char.ConvertFromUtf32((status.OnAC ? 0xE85A : 0xE850) + Math.Min(9,status.Battery / 10));
-                SetHint(battery,Loc.Get("StatusBattery") + " · " + status.Battery + "%");
+                batteryIndicator.SetCharge(status.Battery);
+                SetHint(battery,Loc.Get("StatusBattery") + " · " + status.Battery + "%" +
+                    (status.OnAC ? " · " + Loc.Get("StatusPluggedIn") : ""));
             }
         }
 

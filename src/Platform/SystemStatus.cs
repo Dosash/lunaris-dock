@@ -9,7 +9,7 @@ namespace Lunaris
         internal int Volume = -1, Battery = -1;
         internal bool OnAC;
 
-        internal static SystemStatus Read()
+        internal static SystemStatus Read(bool preview)
         {
             var result = new SystemStatus();
             try {
@@ -24,6 +24,12 @@ namespace Lunaris
             if (GetSystemPowerStatus(out power) && power.Flags != 255 && (power.Flags & 128) == 0 && power.Percent <= 100) {
                 result.Battery = power.Percent;
                 result.OnAC = power.AC == 1;
+            }
+            int previewCharge;
+            if (preview && int.TryParse(System.Environment.GetEnvironmentVariable("LUNARIS_PREVIEW_BATTERY"), out previewCharge)
+                && previewCharge >= 0 && previewCharge <= 100) {
+                result.Battery = previewCharge;
+                result.OnAC = false;
             }
             AudioEndpoints.ReadOutput(out result.Volume, out result.Muted);
             return result;

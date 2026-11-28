@@ -12,6 +12,7 @@ StatusNotifications=Notification center
 StatusNetwork=Network
 StatusSound=Volume
 StatusBattery=Battery
+StatusPluggedIn=Plugged in
 StatusApps=Show or hide app icons
 StatusOffline=Network disconnected
 StatusWifi=Wi-Fi connected
