@@ -117,6 +117,23 @@ internal static class DockArtMotionTests
                 render();
                 type.GetMethod("SetRevealed",hidden).Invoke(dock,new object[]{true,false});
                 Pump(90);
+                var appTile = strip.Children.OfType<Button>().Single(b=>((string)b.Tag).StartsWith("app:") &&
+                    System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="Dock.App");
+                Check(appTile.Focusable && appTile.FocusVisualStyle == null && !appTile.Template.Triggers.OfType<Trigger>()
+                    .Any(t => t.Property == UIElement.IsKeyboardFocusedProperty),
+                    "Dock app focus stays keyboard accessible without an automatic outline on pointer focus");
+                string appId=((string)appTile.Tag).Substring(4);
+                var windows=(System.Collections.Generic.List<WindowEntry>)typeof(DesktopUi).GetField("Windows",hidden).GetValue(ui);
+                var foreground=new IntPtr(7255);
+                var running=new WindowEntry { AppId=appId,Handle=foreground };
+                windows.Add(running);
+                render();
+                var indicators=(System.Collections.Generic.Dictionary<string,Border>)type.GetField("indicators",hidden).GetValue(dock);
+                type.GetMethod("MarkForeground",hidden).Invoke(dock,new object[]{foreground});
+                Check(indicators[appId].Width==12,"foreground application uses a dash");
+                type.GetMethod("MarkForeground",hidden).Invoke(dock,new object[]{IntPtr.Zero});
+                Check(indicators[appId].Width==3,"the running application returns to a dot after losing foreground");
+                windows.Clear();
                 if (SystemParameters.ClientAreaAnimation) {
                     Func<Button> appButton = () => strip.Children.OfType<Button>().Single(b =>
                         System.Windows.Automation.AutomationProperties.GetAutomationId(b) == "Dock.App");
@@ -145,6 +162,16 @@ internal static class DockArtMotionTests
                 render(); Pump(350);
                 Check((string)strip.Children.OfType<Button>().Last().Tag == "overflow", "crowded Dock offers remaining apps in its overflow menu");
                 checkBounds();
+                foreach (double size in new[]{28d,80d}) foreach(double spacing in new[]{0d,24d}) {
+                    settings.Size=size; settings.DockSpacing=spacing; settings.MagnifyScale=1.6;
+                    render(); Pump(300); checkBounds();
+                    var start = strip.Children.OfType<Button>().First();
+                    Check(start.ActualWidth == Math.Ceiling(size*.85*1.18+spacing) &&
+                        start.ActualHeight == Math.Ceiling(size*.85*1.18+4), "spacing changes the row width independently of its height");
+                    double hoverTop = start.TranslatePoint(new Point(0,0),dock).Y -
+                        (size*.85*.6 + Math.Max(8,size*.85*.13)*(.6/.28));
+                    Check(hoverTop >= -1, "maximum hover fits above an edge-sized Dock");
+                }
             } finally { dock.Close(); }
         }
     }
@@ -245,6 +272,9 @@ internal static class DockArtMotionTests
         var icon=Product.GetType("Lunaris.Visuals",true).GetMethod("Icon",HiddenStatic);
         var refresh=Product.GetType("Lunaris.Appearance",true).GetMethod("Refresh",HiddenStatic);
         var teal=Color.FromRgb(5,178,145);
+        var art=Product.GetType("Lunaris.LaunchArtwork",true).GetMethod("AtSize",HiddenStatic);
+        Check(art.Invoke(null,new object[]{32d}) is DrawingImage && art.Invoke(null,new object[]{33d}) is BitmapSource,
+            "small Start sizes use an optical master and larger icons retain the full artwork");
         foreach(string theme in new[]{"light","dark"}) {
             refresh.Invoke(null,new object[]{theme});
             foreach(var color in new[]{Colors.Black,Colors.White,teal}) foreach(bool full in new[]{false,true})
@@ -252,18 +282,21 @@ internal static class DockArtMotionTests
                 var src=Artwork(color,full);
                 var frame=(Border)icon.Invoke(null,new object[]{new AppEntry{Name="test",Icon=src},64.0});
                 var image=frame.Child as Image;
-                if(image==null || image.Source!=src || frame.BorderBrush==null || frame.BorderThickness.Left<=0)
-                    throw new Exception("Artwork/frame lost in "+theme);
+                bool needsBacking = !full && (color==Colors.White && theme=="light" || color==Colors.Black && theme=="dark");
+                if(image==null || image.Source!=src || (frame.Background!=null)!=needsBacking ||
+                    (frame.BorderThickness.Left>0)!=needsBacking)
+                    throw new Exception("Unexpected icon backing in "+theme+" for "+color+" solid="+full);
                 frame.Measure(new Size(64,64)); frame.Arrange(new Rect(0,0,64,64)); frame.UpdateLayout();
                 var bitmap=new RenderTargetBitmap(64,64,96,96,PixelFormats.Pbgra32);
                 bitmap.Render(frame);
                 var bytes=new byte[64*64*4]; bitmap.CopyPixels(bytes,64*4,0);
-                if(Pixel(bytes,32,32)!=color || Pixel(bytes,0,0).A!=0) throw new Exception("Logo colour/corner was altered in "+theme);
-                if(!full) {
+                if(Pixel(bytes,32,32)!=color || (!full && Pixel(bytes,0,0).A!=0)) throw new Exception("Logo colour/corner was altered in "+theme);
+                if(needsBacking) {
                     Color backing=Pixel(bytes,10,32);
                     if(backing.A!=255 || (color==Colors.White && backing.R>125) || (color==Colors.Black && backing.R<135))
                         throw new Exception("Monochrome logo lacks a contrasting frame in "+theme);
-                } else if(Pixel(bytes,7,32)!=color) throw new Exception("Opaque full-bleed art was cropped or recoloured");
+                } else if(full && Pixel(bytes,7,32)!=color) throw new Exception("Opaque full-bleed art was cropped or recoloured");
+                else if(!full && Pixel(bytes,10,32).A!=0) throw new Exception("Recognizable transparent artwork received an unnecessary plate");
             }
             Check(true,"offscreen WPF "+theme+" frames retain original white, black and colour pixels in transparent and opaque icons");
         }

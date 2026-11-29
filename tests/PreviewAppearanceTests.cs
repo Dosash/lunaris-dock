@@ -113,6 +113,8 @@ internal static partial class PreviewTests
         Until(()=>Window("Launchpad")==null,"return to the Dock");
         Click(folderButton(),false);
         var editor = WaitFor(EditorWindow,"left-click on a folder in editing mode opens the icon composer");
+        if(Control(editor,"IconEditor.Save").Current.IsEnabled)
+            throw new Exception("An unchanged icon has an enabled Save action.");
         ClickControl(editor,"IconEditor.Glyph.star");
         var color = Control(editor,"IconEditor.BaseColor");
         ((ValuePattern)color.GetCurrentPattern(ValuePattern.Pattern)).SetValue("#CC134C");
@@ -159,17 +161,26 @@ internal static partial class PreviewTests
         // button after the previous editor closes. Resolve its identity again
         // and verify the physical hit target before sending the single click.
         string id=target.Current.AutomationId, name=target.Current.Name;
+        var settled = Stopwatch.StartNew();
+        int[] previous = null;
+        System.Windows.Rect previousBounds=System.Windows.Rect.Empty;
         Until(delegate {
             var root=Window(id.StartsWith("Launchpad.") ? "Launchpad" : "Dock");
             var button=Buttons(root,id).FirstOrDefault(b=>b.Current.Name==name);
-            if(!Visible(button)) return false;
+            if(!Visible(button)) { previous=null; return false; }
+            var bounds=button.Current.BoundingRectangle;
             var p=Center(button,.5);
-            Move(p); Thread.Sleep(120);
+            if(Cursor.Position!=p) { Move(p); settled.Restart(); }
+            var identity=button.GetRuntimeId();
+            if(previous==null || !previous.SequenceEqual(identity) || previousBounds!=bounds) {
+                previous=identity; previousBounds=bounds; settled.Restart();
+            }
             var hit=AE.FromPoint(new System.Windows.Point(p.X,p.Y));
             while(hit!=null && hit.Current.ProcessId==dock.Id) {
-                if(Automation.Compare(hit,button)) return Cursor.Position==p;
+                if(Automation.Compare(hit,button)) return Cursor.Position==p && settled.ElapsedMilliseconds>=280;
                 hit=TreeWalker.RawViewWalker.GetParent(hit);
             }
+            settled.Restart();
             return false;
         },"pointer is over the " + label);
         mouse_event(right ? 8u : 2u,0,0,0,UIntPtr.Zero);
@@ -221,6 +232,34 @@ internal static partial class PreviewTests
         } finally { EscapeMenu("Sound"); }
     }
 
+    static void CheckStatusLayout(AE bar)
+    {
+        Func<string,AE> widget = id => Control(bar,"StatusBar."+id);
+        Action enter = delegate { Click(widget("Clock"),true); Click(Action("StatusBar.Customize"),false); };
+        enter();
+        var start = Center(widget("Sound"),.5);
+        var end = Center(widget("Clock"),.5);
+        Move(start);
+        mouse_event(2,0,0,0,UIntPtr.Zero);
+        try { Move(end); Thread.Sleep(90); }
+        finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
+        Until(delegate {
+            var order = SettingsStore.Load().StatusBarOrder;
+            return order != null && order.Last()=="Sound" && Center(widget("Sound"),.5).X > Center(widget("Clock"),.5).X;
+        },"dragging a status item changes the visible order and saves it");
+        Click(widget("Language"),false);
+        Click(widget("Done"),false);
+        Until(()=>!Visible(widget("Language")) && SettingsStore.Load().HiddenStatusItems.Contains("Language"),"a hidden status item disappears");
+        Stop(); Start();
+        bar=WaitFor(()=>Window("StatusBar"),"status bar reappears with saved layout");
+        Until(()=>!Visible(widget("Language")) && Center(widget("Sound"),.5).X>Center(widget("Clock"),.5).X,
+            "hidden items and clock/sound order survive restart");
+        enter();
+        Click(widget("Language"),false);
+        Click(widget("Done"),false);
+        Until(()=>Visible(widget("Language")),"hidden items can be restored from the bar");
+    }
+
     static void CheckStatusStrip()
     {
         var bar=WaitFor(()=>Window("StatusBar"),"status bar appears on preview startup");
@@ -239,6 +278,8 @@ internal static partial class PreviewTests
             string time=DateTime.Now.ToString("t",CultureInfo.CurrentCulture);
             return Control(bar,"StatusBar.Clock").Current.Name.Contains(time);
         },"status clock displays the current local time");
+        CheckStatusLayout(bar);
+        bar=WaitFor(()=>Window("StatusBar"),"the customized bar is ready");
         CheckShellFlyout(bar,"Notifications");
         CheckStatusMenus(bar,"Menus");
         var prefs=OpenSettings(Screen.PrimaryScreen);

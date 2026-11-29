@@ -23,13 +23,14 @@ namespace Lunaris
         private void AddColorField(string id, string name, Func<string> getColor, Action<string> setColor)
         {
             var column = new StackPanel { Margin = new Thickness(3, 0, 3, 2) };
-            var label = new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(2, 0, 0, 4) };
+            var label = new TextBlock { Text = name, FontSize = DesignTokens.Caption * Appearance.TextScale,
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 4) };
             label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             column.Children.Add(label);
-            var frame = new Border { CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1) };
+            var frame = new Border { CornerRadius = new CornerRadius(DesignTokens.RadiusControl), BorderThickness = new Thickness(1) };
             frame.SetResourceReference(Border.BackgroundProperty, "Surface");
             frame.SetResourceReference(Border.BorderBrushProperty, "Rule");
-            var row = new DockPanel { Height = 30 };
+            var row = new DockPanel { MinHeight = 30 };
             var pick = Visuals.Button("Choose" + id, Loc.Format("PickColor", name));
             pick.Width = 28;
             var swatch = new Border { Width = 17, Height = 17, CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1),
@@ -38,7 +39,7 @@ namespace Lunaris
             pick.Content = swatch;
             DockPanel.SetDock(pick,Dock.Left);
             row.Children.Add(pick);
-            var field = new TextBox { Text = getColor(), FontFamily = UiFonts.Text, FontSize = 12.5, Background = Brushes.Transparent,
+            var field = new TextBox { Text = getColor(), FontFamily = UiFonts.Text, FontSize = DesignTokens.Caption * Appearance.TextScale, Background = Brushes.Transparent,
                 Padding = new Thickness(0,0,3,0), BorderThickness = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center,
                 MaxLength = 7, ToolTip = Loc.Get("ColorFormat") };
             Visuals.Identify(field, id, Loc.Format("ColorCode", name));

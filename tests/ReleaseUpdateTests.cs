@@ -102,8 +102,6 @@ internal static class ReleaseUpdateTests
 
     static void Support(Window prefs, FrameworkElement view)
     {
-        var title = (TextBlock)view.FindName("SupportTitle");
-        var description = (TextBlock)view.FindName("SupportDescription");
         var link = (Hyperlink)view.FindName("SupportLink");
         var caption = link.Inlines.OfType<Run>().Single();
         Require(link.NavigateUri.AbsoluteUri == "https://pay.cloudtips.ru/p/894f4248" && link.Focusable && link.IsEnabled,
@@ -124,11 +122,12 @@ internal static class ReleaseUpdateTests
         foreach (var locale in locales)
         {
             switchLanguage(locale[0]);
-            Require(title.Text == locale[1] && caption.Text == locale[2] && AutomationProperties.GetName(link) == locale[2] &&
-                description.Text.Contains("Lunaris Dock") && descriptions.Add(description.Text),
-                "support heading, description and accessible link change in the same settings view: " + locale[0]);
+            string help = AutomationProperties.GetHelpText(link);
+            Require(caption.Text == locale[1] && AutomationProperties.GetName(link) == locale[1] &&
+                help.Contains("Lunaris Dock") && descriptions.Add(help),
+                "one-line support action and accessible description change in the same settings view: " + locale[0]);
             if (locale[0] == "ru")
-                Require(description.Text == "Если вам нравится Lunaris Dock, вы можете поблагодарить автора и поддержать разработку.",
+                Require(help == "Если вам нравится Lunaris Dock, вы можете поблагодарить автора и поддержать разработку.",
                     "Russian support copy matches the requested wording");
         }
         switchLanguage(previous);

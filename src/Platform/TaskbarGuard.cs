@@ -148,6 +148,7 @@ namespace Lunaris
             var dispatcher = Dispatcher.CurrentDispatcher;
             var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
             var stateCheck = Stopwatch.StartNew();
+            var repositioned = new HashSet<IntPtr>();
             IntPtr lastTray = IntPtr.Zero;
             Func<bool> refresh = delegate
             {
@@ -161,20 +162,29 @@ namespace Lunaris
                 }
                 var bars = Bars();
                 bool readyForWindows = bars.Contains(tray);
+                // Snap Assist can take focus immediately after a drop. Remember
+                // the actual window that moved as well as the foreground window.
+                repositioned.Add(WindowList.GetForegroundWindow());
+                var candidates = new List<IntPtr>();
+                foreach (var window in repositioned)
+                    if (window != IntPtr.Zero && WindowList.IsWindowArranged(window)) candidates.Add(window);
+                repositioned.Clear();
                 foreach (IntPtr bar in bars)
                 {
                     Hide(bar);
-                    if (WindowList.IsWindowVisible(bar) || !UpdateWorkArea(bar, journal, false)) readyForWindows = false;
+                    if (WindowList.IsWindowVisible(bar) || !UpdateWorkArea(bar, journal, false, candidates)) readyForWindows = false;
                 }
                 return readyForWindows;
             };
             WinEvent callback = delegate(IntPtr hook, uint type, IntPtr hwnd, int obj, int child, uint thread, uint time)
             {
                 if (hwnd == IntPtr.Zero || obj != 0 || child != 0) return;
+                if (type == 0x800B) { repositioned.Add(hwnd); return; } // EVENT_OBJECT_LOCATIONCHANGE
                 string name = WindowList.Class(hwnd);
                 if ((name == "Shell_TrayWnd" || name == "Shell_SecondaryTrayWnd") && IsShellWindow(hwnd)) Hide(hwnd);
             };
             IntPtr observer = SetWinEventHook(0x8002, 0x8002, IntPtr.Zero, callback, 0, 0, 0);
+            IntPtr moves = SetWinEventHook(0x800B, 0x800B, IntPtr.Zero, callback, 0, 0, 2);
             try
             {
                 // ShowWindowAsync posts to Explorer. A queued request is not proof that the
@@ -200,6 +210,7 @@ namespace Lunaris
             {
                 timer.Stop();
                 if (observer != IntPtr.Zero) UnhookWinEvent(observer);
+                if (moves != IntPtr.Zero) UnhookWinEvent(moves);
                 GC.KeepAlive(callback);
             }
             return 0;
@@ -294,7 +305,7 @@ namespace Lunaris
         // A hidden Windows 11 taskbar can still own the bottom of rcWork. Change
         // only an edge that coincides with its real window. Keep every other
         // reservation, including the Lunaris status bar, as reported by Windows.
-        private static bool UpdateWorkArea(IntPtr bar, List<string> journal, bool restoring)
+        private static bool UpdateWorkArea(IntPtr bar, List<string> journal, bool restoring, List<IntPtr> arranged = null)
         {
             var info = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
             Rect taskbar;
@@ -304,6 +315,14 @@ namespace Lunaris
             var work = info.Work;
             if (taskbar.Bottom != bounds.Bottom || taskbar.Top >= taskbar.Bottom || taskbar.Top <= bounds.Top ||
                 taskbar.Left > work.Left || taskbar.Right < work.Right) return true;
+            // Explorer's Win+Left/Right and edge-drop layouts can still use its
+            // hidden taskbar even when GetMonitorInfo already reports full height.
+            if (!restoring && work.Bottom == bounds.Bottom && arranged != null) {
+                var stale = work;
+                stale.Bottom = taskbar.Top;
+                foreach (var hwnd in arranged)
+                    if (MonitorFromWindow(hwnd,0) == monitor) WindowList.AdjustWorkAreaWindow(hwnd, stale, bounds.Bottom, false);
+            }
             if (work.Bottom != (restoring ? bounds.Bottom : taskbar.Top)) return true;
 
             string marker = "work:" + WindowList.Class(bar) + ":" + info.Device;

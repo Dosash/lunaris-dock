@@ -6,13 +6,16 @@ namespace Lunaris
     // Shared, immutable brushes for WPF's per-pixel transparent windows.
     internal sealed class LiquidGlassMaterial
     {
-        internal readonly Brush Dock, Pane, Group, Rim;
+        internal readonly Brush Pane, Group, Rim;
+        private readonly Color highlight, surface, tint;
+        private byte cachedAlpha;
+        private Brush cachedDock;
 
         internal LiquidGlassMaterial(Color surface, Color panel, Color accent, bool dark)
         {
-            Color highlight = Visuals.Mix(surface, Colors.White, dark ? .26 : .84);
-            Color tint = Visuals.Mix(surface, accent, dark ? .16 : .10);
-            Dock = Coat(highlight, surface, tint, 124);
+            this.surface = surface;
+            highlight = Visuals.Mix(surface, Colors.White, dark ? .26 : .84);
+            tint = Visuals.Mix(surface, accent, dark ? .16 : .10);
             // Keep enough tinted material under text even over a contrasting window.
             Pane = Coat(highlight, surface, tint, dark ? (byte)197 : (byte)210);
             Group = new LinearGradientBrush(WithAlpha(panel, 178), WithAlpha(panel, 142), 90);
@@ -55,6 +58,15 @@ namespace Lunaris
             var brush = new DrawingBrush(drawing) { Stretch = Stretch.Fill };
             brush.Freeze();
             return brush;
+        }
+
+        internal Brush DockWithAlpha(byte alpha)
+        {
+            if (cachedDock == null || alpha != cachedAlpha) {
+                cachedAlpha = alpha;
+                cachedDock = Coat(highlight, surface, tint, alpha);
+            }
+            return cachedDock;
         }
 
         private static Color WithAlpha(Color color, byte alpha)

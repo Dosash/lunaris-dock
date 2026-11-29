@@ -32,7 +32,8 @@ namespace Lunaris
             ShowInTaskbar = false; Topmost = true;
             UseLayoutRounding = true; FontFamily = UiFonts.Text; FontSize = 14;
             WindowStartupLocation = WindowStartupLocation.Manual;
-            Width = 506; Height = 555;
+            Width = 506;
+            DesignTokens.Install(Resources);
             using (var stream = typeof(Preferences).Assembly.GetManifestResourceStream("Lunaris.Preferences.xaml"))
                 view = (FrameworkElement)XamlReader.Load(stream);
             Content = view;
@@ -62,18 +63,18 @@ namespace Lunaris
                 };
                 if (mode == "custom") customChoice = choice;
                 choice.Checked += delegate {
-                    if (ui.Settings.Theme == mode) return;
+                    if (syncStyle || ui.Settings.Theme == mode) return;
                     ui.Settings.Theme = mode;
                     ui.Changed();
                 };
                 options.Children.Add(choice);
             }
             var size = Part<Slider>("DockSize");
-            var reading = Part<TextBlock>("SizeValue");
             size.Value = ui.Settings.Size;
             size.ValueChanged += delegate {
-                reading.Text = Loc.Format("SizePoints", Math.Round(size.Value));
+                if (syncStyle) return;
                 ui.ResizeDock(size.Value);
+                RefreshStylePreview();
             };
             BindSwitch("Magnify", () => ui.Settings.Magnify, v => ui.Settings.Magnify = v);
             BindSwitch("LiquidGlass", () => ui.Settings.LiquidGlass, v => ui.Settings.LiquidGlass = v);
@@ -89,6 +90,7 @@ namespace Lunaris
                 monitorChoice = ui.Settings.Monitor = (string)item.Tag;
                 ui.Changed();
             };
+            BuildStyleControls();
             ApplyLanguage();
             Part<Button>("ProjectLink").Click += delegate { OpenLink(ReleaseUpdates.ProjectUrl); };
             Part<Hyperlink>("SupportLink").RequestNavigate += (sender, e) => {
@@ -152,8 +154,8 @@ namespace Lunaris
                 if (!opening) CloseImmediately();
                 return;
             }
-            var duration = TimeSpan.FromMilliseconds(opening ? 225 : 165);
-            var ease = new SineEase { EasingMode = opening ? EasingMode.EaseOut : EasingMode.EaseInOut };
+            var duration = TimeSpan.FromMilliseconds(opening ? DesignTokens.MotionNormal : DesignTokens.MotionShort);
+            var ease = opening ? DesignTokens.EaseOut() : DesignTokens.EaseInOut();
             var fade = new DoubleAnimation(previousOpacity, view.Opacity, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
             if (!opening) fade.Completed += delegate { if (generation == motionVersion && dismissing) CloseImmediately(); };
             lift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(previousY, lift.Y, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
@@ -170,9 +172,10 @@ namespace Lunaris
             RoutedEventHandler changed = delegate {
                 bool value = box.IsChecked == true;
                 PaintSwitch(box, box.IsLoaded && Appearance.Motion);
-                if (value == read()) return;
+                if (syncStyle || value == read()) return;
                 update(value);
                 ui.Changed();
+                RefreshStylePreview();
                 if (read() != value) box.IsChecked = read();
             };
             box.Checked += changed;
@@ -195,8 +198,8 @@ namespace Lunaris
             tint.Opacity = alpha;
             if (animate)
             {
-                var duration = TimeSpan.FromMilliseconds(165);
-                var ease = new QuadraticEase { EasingMode = EasingMode.EaseInOut };
+                var duration = TimeSpan.FromMilliseconds(DesignTokens.MotionShort);
+                var ease = DesignTokens.EaseInOut();
                 offset.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(fromX, x, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
                 tint.BeginAnimation(OpacityProperty, new DoubleAnimation(fromAlpha, alpha, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
             }
@@ -204,6 +207,8 @@ namespace Lunaris
 
         internal void ApplyTheme()
         {
+            DesignTokens.Install(Resources);
+            FontSize = DesignTokens.Body * Appearance.TextScale;
             Resources["Ink"] = Appearance.Text; Resources["Muted"] = Appearance.Muted;
             Resources["Surface"] = Appearance.Surface; Resources["Panel"] = Appearance.Panel;
             var material = Appearance.Glass;
@@ -212,10 +217,17 @@ namespace Lunaris
             Resources["GroupSurface"] = material == null ? (Brush)Appearance.Panel : material.Group;
             Resources["Rule"] = Appearance.Border; Resources["Accent"] = Appearance.Accent;
             Resources["Tint"] = Appearance.Selection;
-            Resources["Track"] = Appearance.Custom ? Appearance.Muted : Visuals.Brush(Appearance.Dark ? "#657081" : "#929DAA");
-            Resources["On"] = Appearance.Custom ? Appearance.Accent : Visuals.Brush(Appearance.Dark ? "#0F81DE" : "#1973C4");
+            Resources["Track"] = Appearance.Muted;
+            Resources["On"] = Appearance.Accent;
+            Resources["Knob"] = SystemParameters.HighContrast ? SystemColors.WindowBrush : Brushes.White;
+            Color wash = Appearance.Text.Color;
+            wash.A = 16;
+            Resources["Hover"] = Appearance.Solid(wash);
+            wash.A = 26;
+            Resources["Press"] = Appearance.Solid(wash);
             Foreground = Appearance.Text;
             if (customChoice != null) UpdateColorEditor();
+            RefreshStylePreview();
         }
 
         internal void ApplyLanguage()
@@ -234,7 +246,7 @@ namespace Lunaris
             Part<Panel>("ColorFields").Children.Clear();
             BuildColorEditor();
             UpdateColorEditor();
-            Part<TextBlock>("SizeValue").Text = Loc.Format("SizePoints", Math.Round(ui.Settings.Size));
+            RefreshStylePreview();
             RefreshUpdates();
             RefreshMonitors();
         }
@@ -301,9 +313,8 @@ namespace Lunaris
             area.Y = Math.Max(area.Top, ui.StatusBarBottom(screen));
             area.Height = Math.Max(1, lower-area.Y);
             double width = Math.Min(506, area.Width / screen.Scale);
-            double preferred = (ui.Monitors.Length > 1 ? 736 : 693) + (ui.Settings.Theme == "custom" ? 74 : 0)
-                + 225 + (ui.AvailableUpdate == null ? 0 : 32);
-            double height = Math.Min(preferred, area.Height / screen.Scale);
+            view.Measure(new Size(width,double.PositiveInfinity));
+            double height = Math.Min(Math.Ceiling(view.DesiredSize.Height), area.Height / screen.Scale);
             Width = width; Height = height;
             double w = Math.Round(width * screen.Scale), h = Math.Round(height * screen.Scale);
             double x = anchor.HasValue ? Math.Max(area.Left, Math.Min(anchor.Value.X, area.Right - w)) : area.Left + (area.Width - w) / 2;
@@ -327,8 +338,8 @@ namespace Lunaris
             }
             picture.Freeze();
             var stack = new StackPanel();
-            stack.Children.Add(new Image { Source = new DrawingImage(picture), Height = 49, Stretch = Stretch.Uniform });
-            var text = new TextBlock { Text = caption, FontSize = 13, TextAlignment = TextAlignment.Center,
+            stack.Children.Add(new Image { Source = new DrawingImage(picture), Height = 40, Stretch = Stretch.Uniform });
+            var text = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
                 Margin = new Thickness(0, 4, 0, 0) };
             text.SetResourceReference(TextBlock.ForegroundProperty, "Ink");
             stack.Children.Add(text);

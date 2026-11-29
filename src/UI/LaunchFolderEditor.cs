@@ -28,6 +28,7 @@ namespace Lunaris
             navigation.Cancel();
             layout.Visibility = Visibility.Collapsed;
             editor.Children.Clear(); editor.Visibility = Visibility.Visible; editorSubmit = null;
+            PaintGlass();
             var panel = new Grid { Margin = new Thickness(5,9,5,8) };
             panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -52,12 +53,13 @@ namespace Lunaris
             editor.Visibility = Visibility.Collapsed;
             editor.Children.Clear(); editorSubmit = null;
             layout.Visibility = Visibility.Visible;
+            PaintGlass();
             if (focusSearch) Keyboard.Focus(search);
         }
 
         private TextBox EditorInput(Grid panel, string id, string label, string initial)
         {
-            var input = new TextBox { Text = initial, FontFamily = UiFonts.Text, FontSize = 15, MaxLength = 256,
+            var input = new TextBox { Text = initial, FontFamily = UiFonts.Text, FontSize = DesignTokens.Body * Appearance.TextScale, MaxLength = 256,
                 Padding = new Thickness(10,5,10,6), VerticalContentAlignment = VerticalAlignment.Center,
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
             input.SetResourceReference(Control.ForegroundProperty, "LibraryText");

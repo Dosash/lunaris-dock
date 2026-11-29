@@ -71,7 +71,7 @@ namespace Lunaris
         {
             if (iconEditor != null) { iconEditor.Activate(); return; }
             var existing = DesignFor(target.Key);
-            var dialog = new IconEditor(target.Name, existing ?? IconDesign.Default(target.Key,target.Folder), target.Original);
+            var dialog = new IconEditor(target.Name, existing ?? IconDesign.Default(target.Key,target.Folder), target.Original, existing != null);
             if (launchpad != null && launchpad.IsOpen) dialog.Owner = launchpad;
             if (screen != null)
             {

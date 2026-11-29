@@ -11,6 +11,26 @@ namespace Lunaris
         private static BitmapSource cached;
         private static Color lastPanel, lastAccent, lastText;
         private static bool lastHighContrast;
+        private static DrawingImage compact;
+        private static Color compactPanel, compactAccent;
+
+        internal static ImageSource AtSize(double size)
+        {
+            if (size > 32) return ForTheme();
+            Color panel = Appearance.Panel.Color, accent = Appearance.Accent.Color;
+            if (compact != null && panel == compactPanel && accent == compactAccent) return compact;
+            var drawing = new DrawingGroup();
+            using (var dc = drawing.Open()) {
+                var ink = new SolidColorBrush(accent);
+                dc.DrawRoundedRectangle(new SolidColorBrush(panel), new Pen(ink, 1), new Rect(1,1,30,30), 7, 7);
+                for (int row = 0; row < 2; row++)
+                    for (int col = 0; col < 2; col++)
+                        dc.DrawRoundedRectangle(ink, null, new Rect(6+col*11,6+row*11,9,9), 2, 2);
+            }
+            compact = new DrawingImage(drawing); compact.Freeze();
+            compactPanel = panel; compactAccent = accent;
+            return compact;
+        }
 
         internal static BitmapSource ForTheme()
         {

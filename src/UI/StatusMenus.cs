@@ -90,7 +90,7 @@ namespace Lunaris
             };
             heading = Text(title);
             heading.FontFamily = UiFonts.Display;
-            heading.FontSize = 20;
+            heading.FontSize = DesignTokens.Title;
             heading.FontWeight = FontWeights.SemiBold;
             heading.Margin = new Thickness(4,0,0,10);
             var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -99,7 +99,7 @@ namespace Lunaris
             DockPanel.SetDock(heading, Dock.Top);
             column.Children.Add(heading);
             column.Children.Add(scroll);
-            frame = new Border { Child = column, CornerRadius = new CornerRadius(17), BorderThickness = new Thickness(1),
+            frame = new Border { Child = column, CornerRadius = new CornerRadius(DesignTokens.RadiusWindow), BorderThickness = new Thickness(1),
                 Margin = new Thickness(8,6,8,9), Padding = new Thickness(12,12,12,10), Effect = Visuals.Shadow(8,2,.20) };
             window.Content = frame;
             ApplyTheme();
@@ -155,8 +155,8 @@ namespace Lunaris
                     if (popup != window || pane.Opacity != 0) return;
                     pane.Opacity = 1;
                     if (!Appearance.Motion) return;
-                    shift.BeginAnimation(TranslateTransform.YProperty, StatusMenuChrome.Motion(-5, 0, 175));
-                    pane.BeginAnimation(UIElement.OpacityProperty, StatusMenuChrome.Motion(0, 1, 165));
+                    shift.BeginAnimation(TranslateTransform.YProperty, StatusMenuChrome.Motion(-5, 0, DesignTokens.MotionNormal));
+                    pane.BeginAnimation(UIElement.OpacityProperty, StatusMenuChrome.Motion(0, 1, DesignTokens.MotionShort));
                 };
             }
             window.Show();
@@ -182,7 +182,7 @@ namespace Lunaris
         }
         private static Button Choice(string id, string label, Action action)
         {
-            var button = new Button { Content = StatusMenuChrome.Label(label, 13, "MenuText") };
+            var button = new Button { Content = StatusMenuChrome.Label(label, DesignTokens.Body, "MenuText") };
             button.SetResourceReference(FrameworkElement.StyleProperty, "MenuRow");
             Visuals.Identify(button, "StatusMenu." + id, label);
             button.Click += delegate { action(); };
@@ -263,10 +263,12 @@ namespace Lunaris
                 if (!WinKey.ShellShortcut('A')) networkButton.ToolTip = Visuals.Tip(Loc.Get("StatusShortcutBusy"));
             });
             var footer = new DockPanel();
-            var arrow = StatusMenuChrome.Glyph("\uE8A7", 13, "MenuMuted");
+            var arrow = StatusMenuChrome.Glyph("\uE8A7", DesignTokens.Body, "MenuAccent");
             DockPanel.SetDock(arrow, Dock.Right);
             footer.Children.Add(arrow);
-            footer.Children.Add(StatusMenuChrome.Label(Loc.Get("QuickMore"),13,"MenuText"));
+            var link = StatusMenuChrome.Label(Loc.Get("QuickMore"),DesignTokens.Body,"MenuText");
+            link.TextDecorations = TextDecorations.Underline;
+            footer.Children.Add(link);
             more.Content = footer;
             body.Children.Add(StatusMenuChrome.Rule());
             body.Children.Add(more);
@@ -318,14 +320,15 @@ namespace Lunaris
         {
             string state = Loc.Get(connected ? "StatusLinkUp" : "StatusLinkDown");
             var line = new DockPanel { Margin = new Thickness(4,3,4,3) };
-            var status = StatusMenuChrome.Label(state, 12, "MenuMuted");
+            var status = StatusMenuChrome.Label(state, DesignTokens.Body, "MenuText");
+            status.FontWeight = FontWeights.SemiBold;
             DockPanel.SetDock(status,Dock.Right);
             line.Children.Add(status);
             var dot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4),
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0,0,8,0) };
             dot.SetResourceReference(Border.BackgroundProperty, connected ? "MenuOnline" : "MenuSwitchOff");
             line.Children.Add(dot);
-            var label = StatusMenuChrome.Label(name, 13, "MenuText");
+            var label = StatusMenuChrome.Label(name, DesignTokens.Body, "MenuText");
             Visuals.Identify(label, "StatusMenu." + id, name + "  ·  " + state);
             line.Children.Add(label);
             return line;

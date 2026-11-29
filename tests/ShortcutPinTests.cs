@@ -85,8 +85,9 @@ internal static class ShortcutPinTests
                 dynamic child = children.Item(i);
                 try
                 {
-                    string path = child.Path as string;
-                    if (path != null && path.Contains("!") && !Path.IsPathRooted(path)) id = path;
+                    string appId = child.ExtendedProperty("System.AppUserModel.ID") as string;
+                    if (!String.IsNullOrEmpty(appId) && appId.Contains("!") &&
+                        appId.IndexOfAny(new[] { '\\', '/', ':', '"' }) < 0) id = appId;
                 }
                 finally { Marshal.ReleaseComObject((object)child); }
             }
@@ -218,8 +219,7 @@ internal static class ShortcutPinTests
         string marker = Path.Combine(dir,"started.txt");
         Directory.CreateDirectory(programs);
         Environment.SetEnvironmentVariable("LUNARIS_PROFILE", Path.Combine(dir, "Profile"));
-        File.Copy(Assembly.GetExecutingAssembly().Location, exe);
-        File.Copy(Product.Location, Path.Combine(dir, "LunarisDock.exe"));
+        File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "WindowlessFixture.exe"), exe);
         Shortcut(alias, exe, "");
         Shortcut(desktop, exe, "--not-part-of-the-executable");
         Shortcut(broken, Path.Combine(dir,"missing.exe"), "");
@@ -293,7 +293,11 @@ internal static class ShortcutPinTests
         using (var ui = new DesktopUi(platform,SettingsStore.Load(),delegate{},delegate{}))
         {
             var pin = SettingsStore.Load().Pins.Last();
-            platform.Launch((AppEntry)Call(ui,"FindApp",pin));
+            Require(pin == exe, "fresh profile still points at the fixture executable");
+            var app = (AppEntry)Call(ui,"FindApp",pin);
+            Require(app != null && String.Equals((string)typeof(AppEntry).GetField("DirectPath",Hidden).GetValue(app),exe,
+                StringComparison.OrdinalIgnoreCase),"fresh catalog resolves the exact executable before launching");
+            platform.Launch(app);
             WaitForProbe(marker, "fresh catalog launches the persisted executable without the original shortcut");
         }
     }
@@ -301,9 +305,13 @@ internal static class ShortcutPinTests
     static void WaitForProbe(string marker, string message)
     {
         var timer = Stopwatch.StartNew();
-        while (!File.Exists(marker) && timer.ElapsedMilliseconds < 5000) Thread.Sleep(40);
+        while (!File.Exists(marker) && timer.ElapsedMilliseconds < 15000) Thread.Sleep(40);
         Require(File.Exists(marker), message);
-        int pid = Int32.Parse(File.ReadAllText(marker));
+        var receipt = File.ReadAllLines(marker);
+        Require(receipt.Length == 3 && receipt[1] == "0" &&
+            String.Equals(receipt[2], Path.GetDirectoryName(marker), StringComparison.OrdinalIgnoreCase),
+            "shell launches the probe from its directory without stale shortcut arguments");
+        int pid = Int32.Parse(receipt[0]);
         try
         {
             using (var probe = Process.GetProcessById(pid))
@@ -315,13 +323,6 @@ internal static class ShortcutPinTests
     [STAThread]
     public static int Main()
     {
-        if (Path.GetFileName(Assembly.GetExecutingAssembly().Location) == "Drop Probe.exe")
-        {
-            string marker = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "started.txt");
-            File.WriteAllText(marker + ".tmp", Process.GetCurrentProcess().Id.ToString());
-            File.Move(marker + ".tmp", marker);
-            return 0;
-        }
         var dir = Path.Combine(Path.GetTempPath(),"Lunaris-Dropped-Pin-" + Guid.NewGuid().ToString("N"));
         try { Test(dir); return 0; }
         catch (Exception ex) { Console.WriteLine(ex); return 1; }

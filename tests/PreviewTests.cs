@@ -135,7 +135,13 @@ internal static partial class PreviewTests
     }
     static void Move(Point p)
     {
-        if (Owner(WindowFromPoint(p)) != dock.Id) throw new Exception("Target is covered: " + p);
+        var owner = Owner(WindowFromPoint(p));
+        if (owner != dock.Id) {
+            string process;
+            try { using (var found = Process.GetProcessById(owner)) process = found.ProcessName; }
+            catch (ArgumentException) { process = "closed"; }
+            throw new Exception("Target is covered at " + p + " by " + process + " (" + owner + "); preview " + dock.Id);
+        }
         SetCursorPos(p.X, p.Y);
     }
     static void Click(AE e, bool right, Action duringTransition = null)
@@ -364,13 +370,8 @@ internal static partial class PreviewTests
                 PostMessage(b,FixtureMode,new IntPtr(2),IntPtr.Zero);
                 Until(()=>!IsZoomed(b) && GetForegroundWindow()==b && Screen.FromHandle(b).Bounds==FixtureBounds(b),
                     "topmost borderless fixture covers the display and has foreground");
-                StableDock(monitor,"disabled auto-hide keeps the Dock visible when the topmost fullscreen fixture appears");
-                Until(delegate {
-                    var topDock=DockAt(monitor);
-                    var visible=Find(topDock,AE.AutomationIdProperty,"OpenLaunchpad");
-                    return visible!=null && WindowFromPoint(Center(visible,.5))==new IntPtr(topDock.Current.NativeWindowHandle) &&
-                        GetForegroundWindow()==b && Cursor.Position==away;
-                },"Dock remains clickable above the new topmost fullscreen window without stealing focus or approaching the edge");
+                Until(()=>DockAt(monitor)==null && Window("Launchpad")==null && GetForegroundWindow()==b,
+                    "fullscreen presentation hides the Dock even with ordinary window auto-hide disabled");
                 PostMessage(b,FixtureMode,new IntPtr(1),IntPtr.Zero);
                 Until(()=>IsZoomed(b) && GetForegroundWindow()==b,"fixture returned to maximized mode with Dock still enabled");
                 prefs=OpenSettings(monitor);
@@ -384,10 +385,19 @@ internal static partial class PreviewTests
                 Until(()=>IsZoomed(b) && GetForegroundWindow()==b && DockAt(monitor)==null,
                     "Dock hides again after closing preferences");
                 PostMessage(b,FixtureMode,new IntPtr(2),IntPtr.Zero);
-                Until(()=>GetForegroundWindow()==b && DockAt(monitor)==null,"Dock yields to borderless fullscreen");
-                bar=Reveal(monitor);
-                var fullIcon=Find(bar,AE.AutomationIdProperty,"OpenLaunchpad");
-                Until(()=>Owner(WindowFromPoint(Center(fullIcon,.5)))==dock.Id,"edge reveals Dock above fullscreen on the same screen");
+                Until(()=>!IsZoomed(b) && Screen.FromHandle(b).Bounds==FixtureBounds(b) &&
+                    GetForegroundWindow()==b && DockAt(monitor)==null,"Dock yields to borderless fullscreen");
+                SetCursorPos(away.X,monitor.Bounds.Bottom-1);
+                var fullGuard=Stopwatch.StartNew();
+                while (fullGuard.ElapsedMilliseconds < 1700) {
+                    var dockVisible = DockAt(monitor)!=null;
+                    var menuVisible = Window("Launchpad")!=null;
+                    if (dockVisible || menuVisible || GetForegroundWindow()!=b)
+                        throw new Exception(String.Format("Fullscreen fixture interrupted. Dock={0} launcher={1} fixtureFocused={2}",
+                            dockVisible,menuVisible,GetForegroundWindow()==b));
+                    Thread.Sleep(30);
+                }
+                Console.WriteLine("PASS the bottom edge cannot reopen Start or Dock over a fullscreen fixture");
                 SetCursorPos(away.X,away.Y);
                 Until(()=>DockAt(monitor)==null,"fullscreen Dock hides again after pointer departure");
                 PostMessage(b,FixtureMode,IntPtr.Zero,IntPtr.Zero);
@@ -610,6 +620,43 @@ internal static partial class PreviewTests
         }, "open settings and Dock switch immediately to " + code);
     }
 
+    static void CheckDockLooks(AE settings)
+    {
+        var original = SettingsStore.Load();
+        Action<string> click = id => {
+            var item = WaitFor(() => Find(settings,AE.AutomationIdProperty,id),"dock look action " + id);
+            ((InvokePattern)item.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        };
+        click("Style.Compact");
+        Until(() => SettingsStore.Load().Size == 36 && SettingsStore.Load().DockSpacing == 0,"compact preset applies live");
+        click("Style.Matte");
+        Until(() => SettingsStore.Load().DockOpacity == 1 && !SettingsStore.Load().LiquidGlass,"matte preset applies live");
+        click("Style.Lunar");
+        Until(() => SettingsStore.Load().LiquidGlass && SettingsStore.Load().DockOpacity == .73,"lunar glass preset applies live");
+        var spacing = (RangeValuePattern)Find(settings,AE.AutomationIdProperty,"DockSpacing").GetCurrentPattern(RangeValuePattern.Pattern);
+        spacing.SetValue(11);
+        click("Style.Save");
+        Until(() => SettingsStore.Load().SavedDockStyle != null && SettingsStore.Load().SavedDockStyle.DockSpacing == 11,
+            "edited style is saved independently of the active settings");
+        click("Style.Compact");
+        Until(() => spacing.Current.Value == 0, "switching styles preserves the saved look");
+        click("Style.Saved");
+        Until(() => spacing.Current.Value == 11 && SettingsStore.Load().LiquidGlass, "saved style restores edited sliders and material");
+        var backdrop = Find(settings,AE.AutomationIdProperty,"Preview.Background");
+        string previous = backdrop.Current.Name;
+        click("Preview.Background");
+        Until(() => backdrop.Current.Name != previous, "sample can switch to a dark backdrop");
+        click("Preview.Background");
+        Until(() => backdrop.Current.Name == previous, "sample can restore the light backdrop");
+        click("Style.Undo");
+        Until(delegate {
+            var s = SettingsStore.Load();
+            return s.Size == original.Size && s.DockSpacing == original.DockSpacing && s.DockOpacity == original.DockOpacity &&
+                s.MagnifyScale == original.MagnifyScale && s.LiquidGlass == original.LiquidGlass && s.Theme == original.Theme &&
+                s.Pins.SequenceEqual(original.Pins) && s.Monitor == original.Monitor;
+        },"undo restores opening appearance while preserving pins and monitor selection");
+    }
+
     static void CheckSettings()
     {
         CheckHover(true);
@@ -618,6 +665,7 @@ internal static partial class PreviewTests
         Until(() => Window("Launchpad") == null, "Launchpad cached before changing language");
         int initialHeight = DockHeight();
         var settings=OpenSettings(Screen.PrimaryScreen);
+        CheckDockLooks(settings);
         var size = Find(settings, AE.AutomationIdProperty, "DockSize");
         ((RangeValuePattern)size.GetCurrentPattern(RangeValuePattern.Pattern)).SetValue(72);
         Toggle(settings,"Magnify",false);
@@ -726,7 +774,10 @@ internal static partial class PreviewTests
             var tile=tiles.FirstOrDefault(match);
             if(tile!=null) return tile;
             string signature=String.Join("\n",tiles.Select(t=>t.Current.AutomationId+"="+t.Current.Name));
-            var next=Find(pad,AE.AutomationIdProperty,"Launchpad.Next");
+            var dots=pad.FindAll(TreeScope.Descendants,new PropertyCondition(AE.ControlTypeProperty,ControlType.Button))
+                .Cast<AE>().Where(b=>b.Current.AutomationId.StartsWith("Launchpad.Page.",StringComparison.Ordinal)).ToList();
+            int selected=dots.FindIndex(b=>!String.IsNullOrEmpty(b.Current.ItemStatus));
+            var next=selected>=0 && selected+1<dots.Count ? dots[selected+1] : null;
             if(next==null || !next.Current.IsEnabled || !seen.Add(signature)) return null;
             Click(next,false);
         }
@@ -809,6 +860,9 @@ internal static partial class PreviewTests
         Click(apps[1],true);
         var command = WaitFor(()=>Menu("Добавить разделитель"), "reopened app menu");
         Click(command,false);
+        // Closing a menu above a maximised app can hide the dock, particularly
+        // when the bottom edge is a seam to a second monitor.
+        bar = Reveal(Screen.PrimaryScreen);
         var divider = WaitFor(()=>Buttons(bar,"Dock.Separator").FirstOrDefault(), "separator rendered");
         var order = SettingsStore.Load().Pins;
         string key = order.Except(pins).Single();
@@ -819,6 +873,7 @@ internal static partial class PreviewTests
         Click(WaitFor(()=>Menu("Удалить разделитель"), "separator removal command"),false);
         Until(()=>SettingsStore.Load().Pins.SequenceEqual(pins), "removing the separator preserves app order");
 
+        bar = Reveal(Screen.PrimaryScreen);
         var start = Find(bar,AE.AutomationIdProperty,"OpenLaunchpad").Current.BoundingRectangle;
         var blank = new Point((int)((start.Right + Buttons(bar,"Dock.App")[0].Current.BoundingRectangle.Left)/2),
                               (int)(start.Top + start.Height / 2));
@@ -1086,7 +1141,7 @@ internal static partial class PreviewTests
         Keys("{ESC}");
         Until(()=>Window("Launchpad")!=null && Menu("Параметры Windows")==null,"Esc closes only the action menu");
         search.SetFocus();
-        if(Find(pad,AE.AutomationIdProperty,"Launchpad.Next")!=null)
+        if(Find(pad,AE.AutomationIdProperty,"Launchpad.Page.2")!=null)
         {
             string[] pageOne = Tiles(pad).Select(t => t.Current.Name).ToArray();
             Keys("{RIGHT "+pageOne.Length+"}");
@@ -1118,10 +1173,18 @@ internal static partial class PreviewTests
         var source = buttons.First(x => x.Current.Name == name);
         var target = buttons.First(x => x.Current.Name != name);
         var before = SettingsStore.Load().Pins.ToList();
-        var original=Center(source,.5);
+        string neighbourName=target.Current.Name;
+        int originalDistance=Center(source,.5).X-Center(target,.5).X;
         Drag(source,target,true,before);
-        Until(()=>before.SequenceEqual(SettingsStore.Load().Pins) && Math.Abs(Center(source,.5).X-original.X)<2,
-              "Escape cancels a staged reorder and preserves settings");
+        Until(delegate {
+            // Releasing the drag permits a deferred Dock render. A provider from
+            // the previous strip can legitimately lose its bounds at this point.
+            var current=Buttons(DockAt(Screen.PrimaryScreen),"Dock.App");
+            source=current.FirstOrDefault(b=>b.Current.Name==name);
+            target=current.FirstOrDefault(b=>b.Current.Name==neighbourName);
+            return Visible(source) && Visible(target) && before.SequenceEqual(SettingsStore.Load().Pins) &&
+                Math.Abs(Center(source,.5).X-Center(target,.5).X-originalDistance)<2;
+        }, "Escape cancels a staged reorder and preserves settings");
         Drag(source,target,false,before);
         Until(() => !before.SequenceEqual(SettingsStore.Load().Pins), "drag changes persisted order");
         var order = SettingsStore.Load().Pins.ToList();
@@ -1199,6 +1262,27 @@ internal static partial class PreviewTests
             string imageArg=args.FirstOrDefault(arg=>arg.StartsWith("--folder-image=",StringComparison.Ordinal));
             if(imageArg!=null) folderImage=Path.GetFullPath(imageArg.Substring("--folder-image=".Length));
             if(args.Contains("--devices-only")) DevicePreview(args.Contains("--exercise-audio"),args.Contains("--exercise-radios"));
+            else if(args.Contains("--fullscreen-only")) {
+                Start();
+                CheckExclusiveFullscreen();
+            }
+            else if(args.Contains("--shell-layout-only")) {
+                var cursor = Cursor.Position;
+                var foreground = GetForegroundWindow();
+                try {
+                    Start();
+                    CheckStatusLayout(WaitFor(()=>Window("StatusBar"),"preview status bar opens"));
+                    Stop();
+                    var settings = SettingsStore.Load();
+                    settings.Monitor = "all";
+                    SettingsStore.Save(settings);
+                    Start();
+                    CheckWindows();
+                } finally {
+                    Stop(); SetCursorPos(cursor.X,cursor.Y);
+                    if (foreground != IntPtr.Zero) SetForegroundWindow(foreground);
+                }
+            }
             else if(args.Contains("--settings-only")) { Start(); CheckSettings(); }
             else if(args.Contains("--status-only")) {
                 var cursor=Cursor.Position;

@@ -121,8 +121,9 @@ namespace Lunaris
             int start = Page * Capacity;
             for (int i=0;i<Math.Min(Capacity,results.Count-start);i++) {
                 var item = results[start+i];
-                var tile = Visuals.Button(item.IsFolder ? "Launchpad.Folder" : "Launchpad.App", item.Name);
-                tile.Focusable = false; tile.Margin = new Thickness(2,1,2,1);
+                var tile = Visuals.Button(item.IsFolder ? "Launchpad.Folder" : "Launchpad.App", item.Name,
+                    keyboardOnlyFocus: !item.IsFolder);
+                tile.Margin = new Thickness(2,1,2,1);
                 var body = new StackPanel { HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
                 var art = new Grid { Width=iconSize+4,Height=iconSize+2 };
                 var icon = IconForItem(item);
@@ -130,23 +131,31 @@ namespace Lunaris
                 var status = item.IsFolder ? Loc.Get(item.IsSystem ? "WindowsFolder" : "PersonalFolder") : "";
                 if (ui.Pinned(item.IsFolder ? DockItem.FolderPrefix + item.Id : item.App.Id)) {
                     var mark = Glyph("\uE718",8); mark.Foreground=Appearance.Muted;
-                    art.Children.Add(new Border { Background=Appearance.Panel,BorderBrush=Translucent(Appearance.Muted,120),
+                    var badge = new Border { Background=Appearance.Panel,BorderBrush=Translucent(Appearance.Muted,120),
                         BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(5),Width=15,Height=15,
-                        VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Right,Child=mark });
+                        VerticalAlignment=VerticalAlignment.Bottom,HorizontalAlignment=HorizontalAlignment.Right,Child=mark,
+                        Visibility=Visibility.Hidden,IsHitTestVisible=false };
+                    art.Children.Add(badge);
+                    Action updateBadge = delegate { badge.Visibility = tile.IsMouseOver || tile.IsKeyboardFocused
+                        ? Visibility.Visible : Visibility.Hidden; };
+                    tile.MouseEnter += delegate { updateBadge(); };
+                    tile.MouseLeave += delegate { updateBadge(); };
+                    tile.IsKeyboardFocusedChanged += delegate { updateBadge(); };
                     status = status.Length == 0 ? Loc.Get("IsPinned") : status + ", " + Loc.Get("IsPinned");
                 }
                 body.Children.Add(art);
-                var name = Text(item.Name,12.5); name.Width = Math.Max(30,cellWidth-12); name.Height=32;
+                var name = Text(item.Name,DesignTokens.Caption); name.Width = Math.Max(30,cellWidth-12); name.Height=34*Appearance.TextScale;
                 name.TextAlignment=TextAlignment.Center; name.Margin=new Thickness(0,5,0,0);
                 name.TextWrapping=TextWrapping.Wrap; name.TextTrimming=TextTrimming.CharacterEllipsis;
-                name.LineStackingStrategy=LineStackingStrategy.BlockLineHeight; name.LineHeight=15;
+                name.LineStackingStrategy=LineStackingStrategy.BlockLineHeight; name.LineHeight=16*Appearance.TextScale;
                 body.Children.Add(name);
                 var frame = new Border { CornerRadius=new CornerRadius(12), BorderThickness=new Thickness(1), Child=body,
                     VerticalAlignment=VerticalAlignment.Stretch,HorizontalAlignment=HorizontalAlignment.Stretch };
                 int index = start+i;
                 tile.Content=frame;
-                tile.MouseMove += delegate { if (!navigation.Active && selected!=index) { selected=index; MarkSelection(); } };
-                tile.Click += delegate { if (!dragging) OpenItem(item, art); };
+                tile.GotKeyboardFocus += delegate { selected=index; MarkSelection(); };
+                tile.PreviewMouseDown += delegate { selected=index; MarkSelection(); };
+                tile.Click += delegate { if (!dragging) { selected=index; MarkSelection(); OpenItem(item, art); } };
                 AutomationProperties.SetItemStatus(tile,status);
                 if (search.Text.Trim().Length != 0 && item.ParentId != LaunchLibrary.Root)
                     tile.ToolTip = Visuals.Tip(item.Name + "\n" + FolderPath(item.ParentId));
@@ -170,10 +179,12 @@ namespace Lunaris
 
         private void MarkSelection()
         {
+            bool keyboard = InputManager.Current.MostRecentInputDevice is KeyboardDevice;
             for(int i=0;i<frames.Count;i++) {
                 bool chosen=i==selected%Capacity;
-                frames[i].Background=chosen ? Translucent(Appearance.Selection,188) : Brushes.Transparent;
-                frames[i].BorderBrush=chosen ? Translucent(Appearance.Accent,105) : Brushes.Transparent;
+                bool folder=chosen && results[selected].IsFolder;
+                frames[i].Background=chosen && (keyboard || folder) ? Appearance.Selection : Brushes.Transparent;
+                frames[i].BorderBrush=folder ? Appearance.Accent : Brushes.Transparent;
             }
         }
 
@@ -181,28 +192,17 @@ namespace Lunaris
         {
             pager.Children.Clear();
             if(Pages<=1)return;
-            PageArrow(-1);
-            if(Pages<=9) {
-                for(int i=0;i<Pages;i++) {
-                    int page=i;
-                    var b=Visuals.Button("Launchpad.Page."+(i+1),Loc.Format("Page", i+1, Pages));
-                    b.Width=17; b.Focusable=false;
-                    b.Content=new Ellipse { Fill=i==Page ? Appearance.Text : Translucent(Appearance.Muted,125),
-                        Width=i==Page ? 7:5, Height=i==Page ? 7:5, HorizontalAlignment=HorizontalAlignment.Center,
-                        VerticalAlignment=VerticalAlignment.Center };
-                    b.Click+=delegate { ChangePage(page-Page); }; pager.Children.Add(b);
-                }
-            } else {
-                var text=Text((Page+1)+" / "+Pages,12); text.Margin=new Thickness(6,0,6,0); pager.Children.Add(text);
+            int first = Math.Max(0,Math.Min(Page-4,Pages-9));
+            for(int i=first;i<Math.Min(first+9,Pages);i++) {
+                int page=i;
+                var b=Visuals.Button("Launchpad.Page."+(i+1),Loc.Format("Page", i+1, Pages));
+                b.Width=24;
+                AutomationProperties.SetItemStatus(b,i==Page ? Loc.Get("Selected") : "");
+                b.Content=new Ellipse { Fill=i==Page ? Appearance.Text : Appearance.Muted,
+                    Width=i==Page ? 8:5, Height=i==Page ? 8:5, HorizontalAlignment=HorizontalAlignment.Center,
+                    VerticalAlignment=VerticalAlignment.Center };
+                b.Click+=delegate { ChangePage(page-Page); }; pager.Children.Add(b);
             }
-            PageArrow(1);
-        }
-
-        private void PageArrow(int step)
-        {
-            var b=Visuals.Button(step>0?"Launchpad.Next":"Launchpad.Previous",step>0?Loc.Get("NextPage"):Loc.Get("PreviousPage"));
-            b.Width=26; b.Focusable=false; b.IsEnabled=Page+step>=0 && Page+step<Pages; b.Opacity=b.IsEnabled ? .85:.30;
-            b.Content=Glyph(step>0?"\uE76C":"\uE76B",11); b.Click+=delegate { ChangePage(step); }; pager.Children.Add(b);
         }
 
         private void ChangePage(int delta)
@@ -215,11 +215,17 @@ namespace Lunaris
         {
             index = Math.Max(0, Math.Min(results.Count-1, index));
             int targetPage = index / Capacity;
+            bool focusTile = grid.IsKeyboardFocusWithin;
             if (targetPage == Page) {
-                selected = index; MarkSelection(); return;
+                selected = index; MarkSelection();
+                if (focusTile && results.Count > 0) ((Button)grid.Children[index % Capacity]).Focus();
+                return;
             }
             var move = targetPage > Page ? LaunchMove.NextPage : LaunchMove.PreviousPage;
-            navigation.Change(move, new Point(.5,.5), delegate { selected = index; RenderPage(); });
+            navigation.Change(move, new Point(.5,.5), delegate {
+                selected = index; RenderPage();
+                if (focusTile) ((Button)grid.Children[index % Capacity]).Focus();
+            });
         }
 
         private void OnKey(object sender,KeyEventArgs e)

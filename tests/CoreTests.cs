@@ -35,6 +35,10 @@ internal class CoreTests
         Require(languages.Contains(defaultLanguage) && !first.LiquidGlass, "new profile has a supported language and standard material");
         Require(first.HideDockWhenCovered && !first.HideWindowsStart,"new shell options default to automatic Dock hiding and native Start unchanged");
         Require(first.Size == 48 && first.Magnify && !first.Startup && !first.ReplaceTaskbar, "safe settings on first launch");
+        Require(first.DockSpacing == 4 && first.DockOpacity == .90 && first.MagnifyScale == 1.28 && first.SavedDockStyle == null,
+            "new dock style defaults");
+        first.DockSpacing = 7; first.DockOpacity = .72; first.MagnifyScale = 1.16;
+        first.SavedDockStyle = new DockStyle { Size = 44, DockSpacing = 7, DockOpacity = .72, MagnifyScale = 1.16, Theme = "dark" };
         first.Size = 1000;
         first.Pins.AddRange(new[] {"pinned-b", "pinned-A", "PINNED-a", " "});
         first.ReplaceTaskbar = true;
@@ -51,6 +55,8 @@ internal class CoreTests
         first.HideWindowsStart=true;
         SettingsStore.Save(first);
         var restored = SettingsStore.Load();
+        Require(restored.DockSpacing == 7 && restored.DockOpacity == .72 && restored.MagnifyScale == 1.16 &&
+            restored.SavedDockStyle.Size == 44 && restored.SavedDockStyle.Theme == "dark", "personal dock style survives restart");
         Require(!restored.ShowStatusBar, "status bar visibility persists after restart");
         Require(!restored.ShowUpdateBadge, "disabled release badge survives a profile round-trip");
         Require(restored.Language == "zh-CN" && restored.LiquidGlass, "language and Liquid Glass survive a profile round-trip");
@@ -69,6 +75,8 @@ internal class CoreTests
         Require(SettingsStore.Load().Pins.Count == 2, "last valid backup after truncated settings");
         File.WriteAllText(path, "{\"Pins\":[\"legacy\"]}");
         var old = SettingsStore.Load();
+        Require(old.DockSpacing == 4 && old.DockOpacity == .90 && old.MagnifyScale == 1.28 && old.SavedDockStyle == null,
+            "existing profiles retain their normal spacing and magnification without a saved style");
         Require(old.ShowStatusBar && old.IconDesigns.Count == 0, "existing profiles gain the status bar and an empty icon collection");
         Require(old.ShowUpdateBadge, "pre-update profiles default to showing release badges");
         Require(old.Language == defaultLanguage && !old.LiquidGlass, "old profile inherits the installation or Windows language and keeps standard material");
@@ -240,6 +248,14 @@ internal class CoreTests
                     refreshFor.Invoke(null, new object[] {settings});
                     Require(glass.GetValue(null,null) == null && settings.LiquidGlass,
                         "turning off Windows transparency restores the standard surface and retains the preference");
+                    using (var accessibility = sandbox.CreateSubKey(@"Software\Microsoft\Accessibility",
+                        RegistryKeyPermissionCheck.ReadWriteSubTree,RegistryOptions.Volatile))
+                    foreach (int percent in new[]{125,150,100}) {
+                        accessibility.SetValue("TextScaleFactor",percent,RegistryValueKind.DWord);
+                        refreshFor.Invoke(null,new object[]{settings});
+                        double measured = (double)appearance.GetProperty("TextScale",InternalStatic).GetValue(null,null);
+                        Require(measured == percent / 100.0, "live Windows text scale " + percent + "% in the isolated profile");
+                    }
                 }
                 finally
                 {
@@ -288,6 +304,47 @@ internal class CoreTests
         Require(apply(new UserSettings{Theme="light"}) && !flag("Custom") && !flag("Dark") &&
                 brushes()[0].Color!=light[0].Color,"switching from a custom light palette restores all built-in roles");
         apply(new UserSettings{Theme="system"});
+    }
+
+    static void SurfaceContrast()
+    {
+        var type = typeof(UserSettings).Assembly.GetType("Lunaris.Appearance",true);
+        foreach (string mode in new[] {"light","dark","custom"})
+        foreach (bool glass in new[] { false, true })
+        {
+            var settings = new UserSettings { Theme = mode, LiquidGlass = glass };
+            type.GetMethod("RefreshFor",InternalStatic).Invoke(null,new object[]{settings});
+            var muted = ((SolidColorBrush)type.GetProperty("Muted",InternalStatic).GetValue(null,null)).Color;
+            var material = type.GetProperty("Glass",InternalStatic).GetValue(null,null);
+            Func<string,string,Brush> surface = (role,fallback) => material == null ?
+                (Brush)type.GetProperty(fallback,InternalStatic).GetValue(null,null) :
+                (Brush)material.GetType().GetField(role,InternalInstance).GetValue(material);
+            Brush dock = (Brush)type.GetMethod("DockBrush",InternalStatic).Invoke(null,new object[]{glass ? .73 : .90});
+            double worst = 21;
+            foreach (var background in new[] { Brushes.Black, Brushes.White })
+            foreach (bool group in new[] { false, true })
+            {
+                var visual = new DrawingVisual();
+                var rect = new Rect(0,0,100,100);
+                using (var dc = visual.RenderOpen()) {
+                    dc.DrawRectangle(background,null,rect);
+                    dc.DrawRectangle(group ? surface("Pane","Surface") : dock,null,rect);
+                    if (group) dc.DrawRectangle(surface("Group","Panel"),null,rect);
+                }
+                var frame = new RenderTargetBitmap(100,100,96,96,PixelFormats.Pbgra32);
+                frame.Render(visual);
+                var pixel = new byte[4];
+                for (int y = 35; y <= 65; y += 15) {
+                    frame.CopyPixels(new Int32Rect(50,y,1,1),pixel,4,0);
+                    var color = Color.FromRgb(pixel[2],pixel[1],pixel[0]);
+                    double ratio = (double)type.GetMethod("Contrast",InternalStatic).Invoke(null,new object[]{muted,color});
+                    worst = Math.Min(worst,ratio);
+                }
+            }
+            Require(worst >= 4.5, "secondary ink on rendered dock and settings surfaces, " + mode +
+                (glass ? " glass " : " matte ") + worst.ToString("F2",CultureInfo.InvariantCulture) + ":1");
+        }
+        type.GetMethod("Refresh",InternalStatic).Invoke(null,new object[]{"system"});
     }
 
     static void CheckStartGlass(UserSettings settings)
@@ -542,24 +599,17 @@ internal class CoreTests
         var fill = body.Children.OfType<Grid>().Single();
         var emptyText = body.Children.OfType<TextBlock>().Single();
         var filledText = fill.Children.OfType<TextBlock>().Single();
-        var button = new Button { Content = indicator };
-        var ink = ((SolidColorBrush)filledText.Foreground).Color;
-        foreach (var foreground in new[]{Brushes.Black,Brushes.White}) {
-            button.Foreground = foreground;
-            Require(body.Background == null && emptyText.Foreground == foreground &&
-                ((SolidColorBrush)filledText.Foreground).Color == ink && ink.R < 64 && ink.G < 64 && ink.B < 64,
-                "transparent battery follows status bar lettering while digits over the fill stay dark");
-        }
+        setCharge.Invoke(indicator,new object[]{20});
+        var neutral = fill.Background;
+        var regular = emptyText.Foreground;
         foreach (int percent in new[]{100,20,19,10,9,0,64})
         {
             setCharge.Invoke(indicator,new object[]{percent});
-            var color = ((SolidColorBrush)fill.Background).Color;
-            bool expectedColor = percent < 10 ? color.R > color.G * 1.5 && color.R > color.B * 1.5
-                : percent < 20 ? color.R > color.B * 1.5 && color.G > color.B * 1.5
-                : color.G > color.R && color.G > color.B;
-            Require(expectedColor && Math.Abs(fill.Clip.Bounds.Width - body.Width * percent / 100) < .001 &&
+            bool warning = percent < 20 && !SystemParameters.HighContrast;
+            Require(body.Background == null && fill.Background == neutral && (emptyText.Foreground != regular) == warning &&
+                filledText.Foreground != fill.Background && Math.Abs(fill.Clip.Bounds.Width - body.Width * percent / 100) < .001 &&
                 emptyText.Text == percent + "%" && filledText.Text == percent + "%",
-                "battery fill, label and threshold colour at " + percent + "%");
+                "battery keeps a neutral fill and changes lettering below 20% at " + percent + "%");
         }
     }
 
@@ -581,7 +631,7 @@ internal class CoreTests
     public static int Main()
     {
         string profile = Path.Combine(Path.GetTempPath(), "Lunaris-Core-" + Guid.NewGuid().ToString("N"));
-        try { Settings(profile); Library(); StartFolderImport(); Gestures(); Themes(); CustomThemes(); GlassRefraction(); MonitorRow(); BatteryLevels(); TrayMenuPosition(); Fonts(); Catalog(); return 0; }
+        try { Settings(profile); Library(); StartFolderImport(); Gestures(); Themes(); CustomThemes(); SurfaceContrast(); GlassRefraction(); MonitorRow(); BatteryLevels(); TrayMenuPosition(); Fonts(); Catalog(); return 0; }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
         finally
         {

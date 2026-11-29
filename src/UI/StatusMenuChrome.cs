@@ -18,25 +18,23 @@ namespace Lunaris
         {
             if (!window.Resources.MergedDictionaries.Contains(styles.Value))
                 window.Resources.MergedDictionaries.Add(styles.Value);
-            bool dark = Appearance.Dark, custom = Appearance.Custom, hc = SystemParameters.HighContrast;
+            bool hc = SystemParameters.HighContrast;
             var r = window.Resources;
             var glass = Appearance.Glass;
-            frame.Background = hc ? SystemColors.WindowBrush : glass != null ? glass.Pane :
-                custom ? Appearance.Surface : Visuals.Brush(dark ? "#27282D" : "#F7F7F9");
+            frame.Background = hc ? SystemColors.WindowBrush : glass != null ? glass.Pane : Appearance.Surface;
             frame.BorderBrush = hc ? SystemColors.WindowTextBrush : glass != null ? glass.Rim : Appearance.Border;
             r["MenuText"] = hc ? SystemColors.WindowTextBrush : Appearance.Text;
             r["MenuMuted"] = hc ? SystemColors.WindowTextBrush : Appearance.Muted;
             r["MenuPanel"] = hc ? SystemColors.WindowBrush : Appearance.Panel;
             r["MenuBorder"] = hc ? SystemColors.WindowTextBrush : Appearance.Border;
-            r["MenuAccent"] = hc ? SystemColors.HighlightBrush : custom ? Appearance.Accent : Visuals.Brush(dark ? "#8AC8FF" : "#0965C0");
-            r["MenuActive"] = hc ? SystemColors.HighlightBrush : custom ? Appearance.Accent : Visuals.Brush(dark ? "#368BE8" : "#0874DA");
-            r["MenuHover"] = hc ? SystemColors.ControlBrush : custom ? Appearance.Selection : Visuals.Brush(dark ? "#45464D" : "#E8E9ED");
-            r["MenuSelection"] = hc ? SystemColors.ControlBrush : custom ? Appearance.Selection : Visuals.Brush(dark ? "#30475F" : "#DFECFA");
-            r["MenuRail"] = hc ? SystemColors.GrayTextBrush : custom ? Appearance.Border : Visuals.Brush(dark ? "#51535A" : "#DADCDF");
-            r["MenuSwitchOff"] = hc ? SystemColors.GrayTextBrush : custom ? Appearance.Muted : Visuals.Brush(dark ? "#63666F" : "#969CA4");
+            r["MenuAccent"] = r["MenuActive"] = hc ? SystemColors.HighlightBrush : Appearance.Accent;
+            r["MenuHover"] = hc ? SystemColors.ControlBrush : Appearance.Panel;
+            r["MenuSelection"] = hc ? SystemColors.ControlBrush : Appearance.Selection;
+            r["MenuRail"] = hc ? SystemColors.GrayTextBrush : Appearance.Border;
+            r["MenuSwitchOff"] = hc ? SystemColors.GrayTextBrush : Appearance.Muted;
             r["MenuKnob"] = hc ? SystemColors.WindowBrush : Brushes.White;
             r["MenuKnobEdge"] = hc ? SystemColors.WindowTextBrush : Visuals.Brush("#26000000");
-            r["MenuOnline"] = hc ? SystemColors.WindowTextBrush : Visuals.Brush(dark ? "#70C993" : "#278050");
+            r["MenuOnline"] = hc ? SystemColors.WindowTextBrush : Appearance.Accent;
             window.Foreground = (Brush)r["MenuText"];
             r[SystemColors.ControlTextBrushKey] = window.Foreground;
             r[SystemColors.HighlightBrushKey] = r["MenuActive"];
@@ -62,13 +60,13 @@ namespace Lunaris
             shift.BeginAnimation(TranslateTransform.XProperty, null);
             shift.X = to;
             if (animate && from != to)
-                shift.BeginAnimation(TranslateTransform.XProperty, Motion(from, to, 135));
+                shift.BeginAnimation(TranslateTransform.XProperty, Motion(from, to, DesignTokens.MotionShort));
         }
 
         internal static DoubleAnimation Motion(double from, double to, int ms)
         {
             return new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms)) {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop };
+                EasingFunction = DesignTokens.EaseOut(), FillBehavior = FillBehavior.Stop };
         }
 
         internal static TextBlock Glyph(string glyph, double size, string ink)

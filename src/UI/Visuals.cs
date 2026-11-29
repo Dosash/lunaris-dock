@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
@@ -22,6 +23,7 @@ namespace Lunaris
         {
             internal readonly bool NeedsLightBacking;
             internal readonly bool NeedsDarkBacking;
+            internal readonly bool Solid;
 
             internal IconContrast(BitmapSource source)
             {
@@ -40,8 +42,9 @@ namespace Lunaris
                     if (Math.Max(pixels[i], Math.Max(pixels[i + 1], pixels[i + 2])) < 68) nearBlack++;
                     if (Math.Min(pixels[i], Math.Min(pixels[i + 1], pixels[i + 2])) > 198) nearWhite++;
                 }
-                NeedsLightBacking = clear > count / 10 && visible > 0 && nearBlack >= visible * .92;
-                NeedsDarkBacking = clear > count / 10 && visible > 0 && nearWhite >= visible * .92;
+                Solid = clear <= count / 10;
+                NeedsLightBacking = !Solid && visible > 0 && nearBlack >= visible * .72;
+                NeedsDarkBacking = !Solid && visible > 0 && nearWhite >= visible * .72;
             }
         }
 
@@ -73,24 +76,72 @@ namespace Lunaris
             AutomationProperties.SetName(element, name);
         }
 
-        internal static Button Button(string id, string name)
+        internal static Button Button(string id, string name, bool keyboardOnlyFocus = false)
         {
             var button = new Button { Background = Brushes.Transparent, BorderThickness = new Thickness(0),
                 Padding = new Thickness(0), Cursor = System.Windows.Input.Cursors.Hand, ToolTip = Tip(name),
                 FontFamily = UiFonts.Text,
                 VerticalContentAlignment = VerticalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            var root = new FrameworkElementFactory(typeof(Grid));
             var border = new FrameworkElementFactory(typeof(Border));
             border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+            border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+            border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(DesignTokens.RadiusControl));
+            root.AppendChild(border);
+            var wash = new FrameworkElementFactory(typeof(Border), "wash");
+            wash.SetValue(Border.CornerRadiusProperty, new CornerRadius(DesignTokens.RadiusControl));
+            wash.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.ForegroundProperty));
+            wash.SetValue(UIElement.OpacityProperty, 0.0);
+            wash.SetValue(UIElement.IsHitTestVisibleProperty, false);
+            root.AppendChild(wash);
             var content = new FrameworkElementFactory(typeof(ContentPresenter));
             content.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
             content.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Stretch);
-            border.AppendChild(content);
-            button.Template = new ControlTemplate(typeof(Button)) { VisualTree = border };
+            root.AppendChild(content);
+            var ring = new FrameworkElementFactory(typeof(Border), "ring");
+            ring.SetValue(Border.CornerRadiusProperty, new CornerRadius(DesignTokens.RadiusControl));
+            ring.SetResourceReference(Border.BorderBrushProperty, SystemColors.HighlightBrushKey);
+            ring.SetValue(Border.BorderThicknessProperty, new Thickness(2));
+            ring.SetValue(UIElement.IsHitTestVisibleProperty, false);
+            ring.SetValue(UIElement.OpacityProperty, 0.0);
+            root.AppendChild(ring);
+            var template = new ControlTemplate(typeof(Button)) { VisualTree = root };
+            template.Triggers.Add(ButtonState(UIElement.IsMouseOverProperty,true,.06,"wash"));
+            template.Triggers.Add(ButtonState(System.Windows.Controls.Button.IsPressedProperty,true,.10,"wash"));
+            if (keyboardOnlyFocus) {
+                // WPF can retain its Tab adorner when clicking an already focused button.
+                button.FocusVisualStyle = null;
+                Action<bool> showRing = visible => {
+                    var outline = button.Template.FindName("ring", button) as Border;
+                    if (outline != null) outline.Opacity = visible ? 1 : 0;
+                };
+                button.IsKeyboardFocusedChanged += delegate {
+                    showRing(button.IsKeyboardFocused && InputManager.Current.MostRecentInputDevice is KeyboardDevice);
+                };
+                button.PreviewKeyDown += delegate { showRing(true); };
+                button.PreviewMouseDown += delegate { showRing(false); };
+                button.PreviewStylusDown += delegate { showRing(false); };
+                button.PreviewTouchDown += delegate { showRing(false); };
+            } else {
+                template.Triggers.Add(ButtonState(UIElement.IsKeyboardFocusedProperty,true,1,"ring"));
+            }
+            template.Triggers.Add(ButtonState(UIElement.IsEnabledProperty,false,.4,null));
+            button.Template = template;
+            button.Foreground = Appearance.Text;
             Identify(button, id, name);
             ToolTipService.SetInitialShowDelay(button, 450);
             ToolTipService.SetBetweenShowDelay(button, 75);
             return button;
+        }
+
+        private static Trigger ButtonState(DependencyProperty property, bool value, double opacity, string target)
+        {
+            var trigger = new Trigger { Property = property, Value = value };
+            var setter = new Setter(UIElement.OpacityProperty,opacity);
+            if (target != null) setter.TargetName = target;
+            trigger.Setters.Add(setter);
+            return trigger;
         }
 
         internal static ToolTip Tip(string value)
@@ -154,23 +205,31 @@ namespace Lunaris
             if (app != null && app.DirectoryPath != null) return FolderIcon(size, null, null);
             if (app != null && app.Icon != null)
             {
-                var image = new Image { Source = app.Icon, Width = size * .86, Height = size * .86, Stretch = Stretch.Uniform,
+                var image = new Image { Source = app.Icon, Width = size, Height = size, Stretch = Stretch.Uniform,
                     HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center, IsHitTestVisible = false };
                 RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
                 var bitmap = app.Icon as BitmapSource;
-                Color backing=Mix(Appearance.Surface.Color,Appearance.Panel.Color,.58);
+                var frame = new Border { Width = size, Height = size, Child = image, IsHitTestVisible = false };
                 if (bitmap!=null) {
                     var contrast=IconContrasts.GetValue(bitmap, source=>new IconContrast(source));
+                    Color backing=Mix(Appearance.Surface.Color,Appearance.Panel.Color,.58);
                     double brightness=(.2126*backing.R+.7152*backing.G+.0722*backing.B)/255;
-                    if(contrast.NeedsLightBacking && brightness<.60)
+                    if(contrast.NeedsLightBacking && brightness<.60) {
                         backing=Mix(backing,Colors.White,(.60-brightness)/(1-brightness));
-                    if(contrast.NeedsDarkBacking && brightness>.40)
+                    } else if(contrast.NeedsDarkBacking && brightness>.40) {
                         backing=Mix(backing,Colors.Black,1-.40/brightness);
+                    } else {
+                        if (contrast.Solid && size >= 24 && !SystemParameters.HighContrast)
+                            image.Effect = Shadow(2, 1, .24);
+                        return frame;
+                    }
+                    image.Width = image.Height = size * .86;
+                    frame.Background = new SolidColorBrush(backing);
+                    frame.CornerRadius = new CornerRadius(size*.22);
+                    frame.BorderBrush = new SolidColorBrush(Mix(backing,Appearance.Muted.Color,.26));
+                    frame.BorderThickness = new Thickness(Math.Min(.75,size*.035));
                 }
-                return new Border { Width=size, Height=size, Background=new SolidColorBrush(backing),
-                    BorderBrush=new SolidColorBrush(Mix(backing,Appearance.Muted.Color,.26)),
-                    BorderThickness=new Thickness(Math.Min(.75,size*.035)), CornerRadius=new CornerRadius(size*.22),
-                    Child=image, IsHitTestVisible=false };
+                return frame;
             }
             var text = Label(app == null || String.IsNullOrWhiteSpace(app.Name) ? "•" :
                 System.Globalization.StringInfo.GetNextTextElement(app.Name.Trim()), size * .52, "#F7FAFF");
@@ -183,7 +242,7 @@ namespace Lunaris
 
         internal static Image LaunchIcon(double size)
         {
-            var image = new Image { Source = LaunchArtwork.ForTheme(), Width = size, Height = size, IsHitTestVisible = false };
+            var image = new Image { Source = LaunchArtwork.AtSize(size), Width = size, Height = size, IsHitTestVisible = false };
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
             return image;
         }
@@ -196,15 +255,15 @@ namespace Lunaris
             return item;
         }
 
-        internal const int BounceMilliseconds = 300;
+        internal const int BounceMilliseconds = DesignTokens.MotionLong;
 
         internal static void Bounce(TranslateTransform offset, double size)
         {
             double height = Math.Max(4, Math.Min(9, size * .14));
             var motion = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-            var smooth = new SineEase { EasingMode = EasingMode.EaseInOut };
+            var smooth = DesignTokens.EaseInOut();
             motion.KeyFrames.Add(new LinearDoubleKeyFrame(offset.Y, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-            motion.KeyFrames.Add(new EasingDoubleKeyFrame(-height, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(130)), smooth));
+            motion.KeyFrames.Add(new EasingDoubleKeyFrame(-height, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(DesignTokens.MotionShort)), smooth));
             motion.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(BounceMilliseconds)), smooth));
             offset.BeginAnimation(TranslateTransform.YProperty, motion);
         }
@@ -217,7 +276,7 @@ namespace Lunaris
                 return;
             }
             var animation = new DoubleAnimation { To = to, Duration = TimeSpan.FromMilliseconds(ms),
-                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+                EasingFunction = DesignTokens.EaseOut() };
             target.BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
         }
 

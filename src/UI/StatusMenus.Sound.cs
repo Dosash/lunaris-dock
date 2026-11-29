@@ -66,7 +66,7 @@ namespace Lunaris
                 prefix = input ? "Input" : "Output";
                 string heading = Loc.Get("Audio" + prefix);
                 var panel = new StackPanel();
-                amount = StatusMenuChrome.Label("", 13, "MenuMuted");
+                amount = StatusMenuChrome.Label("", DesignTokens.Caption, "MenuMuted");
                 var header = new DockPanel();
                 var symbol = StatusMenuChrome.Glyph(input ? "\uE720" : "\uE767", 16, "MenuText");
                 symbol.Width = 20;
@@ -84,7 +84,7 @@ namespace Lunaris
                 DockPanel.SetDock(disclosure, Dock.Right);
                 disclosure.Margin = new Thickness(8,0,0,0);
                 deviceRow.Children.Add(disclosure);
-                deviceName = StatusMenuChrome.Label("", 13, "MenuText");
+                deviceName = StatusMenuChrome.Label("", DesignTokens.Body, "MenuText");
                 deviceRow.Children.Add(deviceName);
                 chooser.Content = deviceRow;
                 chooser.SetResourceReference(Control.BackgroundProperty, "MenuPanel");
@@ -106,7 +106,7 @@ namespace Lunaris
                 };
                 levels.Children.Add(slider);
                 string muteLabel = Loc.Get(input ? "AudioMuteInput" : "StatusMute");
-                mute = new CheckBox { Content = StatusMenuChrome.Label(muteLabel, 13, "MenuText") };
+                mute = new CheckBox { Content = StatusMenuChrome.Label(muteLabel, DesignTokens.Body, "MenuText") };
                 StatusMenuChrome.StyleSwitch(mute);
                 Visuals.Identify(mute, input ? "StatusMenu.InputMute" : "StatusMenu.Mute", muteLabel);
                 mute.SetResourceReference(Control.ForegroundProperty, "MenuText");
@@ -207,7 +207,7 @@ namespace Lunaris
                         check.Margin = new Thickness(8,0,0,0);
                         DockPanel.SetDock(check, Dock.Right);
                         line.Children.Add(check);
-                        line.Children.Add(StatusMenuChrome.Label(endpoint.Name, 13, "MenuText"));
+                        line.Children.Add(StatusMenuChrome.Label(endpoint.Name, DesignTokens.Body, "MenuText"));
                         option.Content = line;
                         option.SetResourceReference(Control.BackgroundProperty, "MenuSelection");
                         AutomationProperties.SetHelpText(option, "current");

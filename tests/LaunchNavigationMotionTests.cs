@@ -104,7 +104,7 @@ internal static class LaunchNavigationMotionTests
             Action<int,int> wheel = (delta,time) => window.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, time, delta) {
                 RoutedEvent = Mouse.PreviewMouseWheelEvent });
             FocusManager.SetFocusedElement(window, search);
-            clickPage("Launchpad.Next"); Check(page() == 1, "next button");
+            clickPage("Launchpad.Page.2"); Check(page() == 1, "second page dot");
             clickPage("Launchpad.Page.3"); Check(page() == 2, "page dot");
             press(Key.Left); Check(page() == 1, "keyboard crosses page boundary");
             press(Key.Right); Check(page() == 2, "reverse keyboard crossing");
@@ -112,7 +112,7 @@ internal static class LaunchNavigationMotionTests
             wheel(-60, 100); Check(page() == 0, "high-resolution wheel retains fraction");
             wheel(-60, 110); wheel(-120, 111); Check(page() == 2, "wheel accepts consecutive detents");
             wheel(120, 112); Check(page() == 1, "wheel reverses immediately");
-            clickPage("Launchpad.Previous"); Check(page() == 0, "previous button");
+            clickPage("Launchpad.Page.1"); Check(page() == 0, "first page dot");
             Check(FocusManager.GetFocusedElement(window) == search, "paging preserves search focus");
             var folder = tiles.Children.OfType<Button>().Single(b => AutomationProperties.GetAutomationId(b) == "Launchpad.Folder");
             folder.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -122,6 +122,20 @@ internal static class LaunchNavigationMotionTests
             search.Text = "Sample 00";
             Check(tiles.Children.Count == 1 && page() == 0 && AutomationProperties.GetName(tiles.Children[0]) == "Sample 00",
                 "fresh search replaces last page immediately");
+            var app = (Button)tiles.Children[0];
+            app.ApplyTemplate();
+            var ring = (Border)app.Template.FindName("ring", app);
+            Check(app.FocusVisualStyle == null, "native focus adorner cannot persist on an app clicked after Tab");
+            for (int i = 0; i < 2; i++) {
+                app.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.F20) {
+                    RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                Check(ring.Opacity == 1, "keyboard input restores the visible app focus");
+                app.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) {
+                    RoutedEvent = Mouse.PreviewMouseDownEvent });
+                var frame = (Border)app.Content;
+                Check(ring.Opacity == 0 && ((SolidColorBrush)frame.BorderBrush).Color.A == 0,
+                    "clicking a keyboard-highlighted app clears its focus and selection outlines immediately");
+            }
         }
         finally { window.Close(); }
     }

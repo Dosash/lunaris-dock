@@ -28,6 +28,7 @@ namespace Lunaris
             internal ScreenInfo Screen;
             internal string RenderKey;
             internal long RevealUntil;
+            internal long FullscreenUntil;
         }
         private readonly Dictionary<string, Surface> surfaces = new Dictionary<string, Surface>(StringComparer.OrdinalIgnoreCase);
         private readonly Stopwatch clock = Stopwatch.StartNew();
@@ -270,10 +271,12 @@ namespace Lunaris
         {
             var key = String.Join("\n", Windows.Select(w => w.AppId).Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(id => id, StringComparer.OrdinalIgnoreCase));
-            key += "|" + Settings.ReplaceTaskbar + "|" + Settings.Size + "|" + String.Join("\n", Settings.Pins);
+            key += "|" + Settings.ReplaceTaskbar + "|" + Settings.Size + "|" + Settings.DockSpacing + "|" +
+                Settings.MagnifyScale + "|" + Settings.DockOpacity + "|" + String.Join("\n", Settings.Pins);
             bool anchorChanged = false;
             foreach (var entry in surfaces.Values)
             {
+                entry.Dock.UpdateActiveWindow();
                 if (entry.RenderKey == key || entry.Dock.Busy) continue;
                 entry.Dock.Render(entry.Screen);
                 entry.RenderKey = key;
@@ -307,7 +310,7 @@ namespace Lunaris
                 surfaces[stale].Dock.Close();
                 surfaces.Remove(stale);
             }
-            IntPtr fullscreen = Settings.ShowStatusBar ? Platform.FullscreenMonitor() : IntPtr.Zero;
+            IntPtr fullscreen = Platform.FullscreenMonitor();
             foreach (var screen in selected)
             {
                 Surface entry;
@@ -317,9 +320,10 @@ namespace Lunaris
                     surfaces.Add(screen.Id, entry);
                 }
                 if (!entry.Screen.SameLayout(screen)) { entry.Screen = screen; entry.RenderKey = null; }
+                if (fullscreen == screen.Handle && fullscreen != IntPtr.Zero) entry.FullscreenUntil = clock.ElapsedMilliseconds + 450;
                 if (Settings.ShowStatusBar) {
                     if (entry.Status == null) entry.Status = new StatusBarWindow(this,screen);
-                    entry.Status.Update(screen,fullscreen != IntPtr.Zero && fullscreen == screen.Handle);
+                    entry.Status.Update(screen,entry.FullscreenUntil > clock.ElapsedMilliseconds);
                 } else if (entry.Status != null) { entry.Status.Close(); entry.Status = null; }
             }
             if (changed && preferences != null) preferences.RefreshMonitors();
@@ -343,8 +347,10 @@ namespace Lunaris
             if (disposed || dispatcher.HasShutdownStarted || surfaces.Count == 0) return;
             long now = clock.ElapsedMilliseconds;
             bool checkCover = now >= nextCoverCheck;
+            IntPtr fullscreen = IntPtr.Zero;
             if (checkCover)
             {
+                fullscreen = Platform.FullscreenMonitor();
                 covered = Platform.CoveredScreens(Monitors);
                 nextCoverCheck = now + 280;
             }
@@ -354,6 +360,17 @@ namespace Lunaris
             {
                 var screen = entry.Screen;
                 var dock = entry.Dock;
+                if (fullscreen != IntPtr.Zero && fullscreen == screen.Handle) entry.FullscreenUntil = now + 450;
+                // Keep transient foreground changes during a mode switch from
+                // rearming pointer reveal or raising a topmost window over a game.
+                if (entry.FullscreenUntil > now) {
+                    entry.RevealUntil = 0;
+                    if (entry.Status != null && entry.Status.IsVisible) entry.Status.Update(screen,true);
+                    if (launchpad != null && launchpad.IsVisible && IdEqual(ActiveMonitor.Id,screen.Id))
+                        launchpad.DismissForFullscreen();
+                    if (dock.IsVisible) dock.SetRevealed(false,false);
+                    continue;
+                }
                 if (known)
                 {
                     bool edge = screen.AtBottom(hasPreviousCursor ? previousCursor : cursor, cursor);
@@ -366,6 +383,13 @@ namespace Lunaris
                 bool menuOpen = launchpad != null && launchpad.IsVisible && IdEqual(ActiveMonitor.Id,screen.Id);
                 bool keepVisible = !Settings.HideDockWhenCovered || (preferences != null && preferences.IsVisible);
                 bool show = keepVisible || menuOpen || !covered.Contains(screen.Id) || dock.WantsPointer || dock.Busy || now < entry.RevealUntil;
+                // The pointer can reach the edge between cover polls while a
+                // maximized application is switching into presentation mode.
+                if (show && !dock.IsRevealed && !checkCover && screen.Handle != IntPtr.Zero && Platform.FullscreenMonitor() == screen.Handle) {
+                    entry.FullscreenUntil = now + 450;
+                    entry.RevealUntil = 0;
+                    continue;
+                }
                 dock.SetRevealed(show, animate);
                 if (keepVisible && checkCover && covered.Contains(screen.Id)) dock.KeepAboveForeground();
             }
@@ -397,11 +421,13 @@ namespace Lunaris
         internal void ShowLaunchpad(ScreenInfo screen, string folderId)
         {
             if (disposed || screen == null) return;
+            Surface entry;
+            if (surfaces.TryGetValue(screen.Id, out entry) && entry.FullscreenUntil > clock.ElapsedMilliseconds) return;
+            if (screen.Handle != IntPtr.Zero && Platform.FullscreenMonitor() == screen.Handle) return;
             if (iconEditor != null) { iconEditor.Activate(); return; }
             ActiveMonitor = screen;
             if (preferences != null) preferences.Close();
             if (launchpad == null) launchpad = new LaunchSurface(this);
-            Surface entry;
             var origin = Rect.Empty;
             if (surfaces.TryGetValue(screen.Id, out entry)) {
                 entry.Dock.SetRevealed(true, false);
@@ -512,7 +538,7 @@ namespace Lunaris
             Changed();
         }
 
-        private void Persist()
+        internal void Persist()
         {
             try { save(); }
             catch (Exception ex) { Alert(Loc.Get("ApplyError"), ex); }
@@ -529,6 +555,11 @@ namespace Lunaris
         {
             if (Settings.Size == size) return;
             Settings.Size = size;
+            UpdateDockStyle();
+        }
+
+        internal void UpdateDockStyle()
+        {
             RenderDocks(false);
             if (pendingSizeSave == null)
             {

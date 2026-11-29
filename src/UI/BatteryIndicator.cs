@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,9 +9,7 @@ namespace Lunaris
     internal sealed class BatteryIndicator : Grid
     {
         private const double BodyWidth = 38, BodyHeight = 18;
-        // Critical, low, normal. A deeper outline keeps the empty shape visible on a light pane.
-        private static readonly Brush[] ChargeColors = { Visuals.Brush("#FF777C"), Visuals.Brush("#FFD052"), Visuals.Brush("#59D68C") };
-        private static readonly Brush[] LightOutlines = { Visuals.Brush("#BC404A"), Visuals.Brush("#956B09"), Visuals.Brush("#227A4B") };
+        private static readonly SolidColorBrush LowLight = Visuals.Brush("#921E32"), LowDark = Visuals.Brush("#FFACB3");
         private readonly Border rim = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4) };
         private readonly Border terminal = new Border { Width = 3, Height = 7, CornerRadius = new CornerRadius(1),
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
@@ -26,9 +25,8 @@ namespace Lunaris
             var body = new Grid { Width = BodyWidth, HorizontalAlignment = HorizontalAlignment.Left,
                 Clip = new RectangleGeometry(new Rect(0,0,BodyWidth,BodyHeight),4,4) };
             body.Children.Add(emptyText);
-            // Clip the fill and its dark lettering together so each digit stays legible across the fill edge.
+            // The two layers keep each portion of the number legible across the fill edge.
             fill.Clip = fillClip;
-            filledText.Foreground = Visuals.Brush("#20262B");
             fill.Children.Add(filledText);
             body.Children.Add(fill);
             body.Children.Add(rim);
@@ -44,11 +42,22 @@ namespace Lunaris
 
         internal void SetCharge(int percent)
         {
-            int level = percent < 10 ? 0 : percent < 20 ? 1 : 2;
-            fill.Background = ChargeColors[level];
-            rim.BorderBrush = terminal.Background = Appearance.Dark ? ChargeColors[level] : LightOutlines[level];
-            fillClip.Rect = new Rect(0,0,BodyWidth * percent / 100,BodyHeight);
-            filledText.Text = emptyText.Text = percent.ToString(CultureInfo.CurrentCulture) + "%";
+            bool low = percent >= 0 && percent < 20 && !SystemParameters.HighContrast;
+            fill.Background = rim.BorderBrush = terminal.Background = Appearance.Muted;
+            emptyText.Foreground = Ink(Appearance.Surface.Color,Appearance.Text,low);
+            filledText.Foreground = Ink(Appearance.Muted.Color,Appearance.Surface,low);
+            fillClip.Rect = new Rect(0,0,BodyWidth * Math.Max(0,Math.Min(100,percent)) / 100,BodyHeight);
+            filledText.Text = emptyText.Text = percent < 0 ? "—" : percent.ToString(CultureInfo.CurrentCulture) + "%";
+        }
+
+        private static Brush Ink(Color background, SolidColorBrush normal, bool low)
+        {
+            if (low) {
+                var warning = Appearance.Contrast(LowDark.Color,background) >= Appearance.Contrast(LowLight.Color,background) ? LowDark : LowLight;
+                if (Appearance.Contrast(warning.Color,background) >= 4.5) return warning;
+            }
+            if (Appearance.Contrast(normal.Color,background) >= 4.5) return normal;
+            return Appearance.Contrast(Colors.Black,background) >= Appearance.Contrast(Colors.White,background) ? Brushes.Black : Brushes.White;
         }
     }
 }

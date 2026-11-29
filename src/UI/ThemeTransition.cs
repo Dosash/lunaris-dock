@@ -52,8 +52,8 @@ namespace Lunaris
             if (previous != null) layer.Remove(previous);
             var overlay = new ThemeTransition(target, frame);
             layer.Add(overlay);
-            var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(260)) {
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(DesignTokens.MotionLong)) {
+                EasingFunction = DesignTokens.EaseInOut()
             };
             fade.Completed += delegate { if (VisualTreeHelper.GetParent(overlay) == layer) layer.Remove(overlay); };
             overlay.BeginAnimation(OpacityProperty, fade);

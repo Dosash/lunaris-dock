@@ -30,8 +30,10 @@ namespace Lunaris
         private bool themeChanged;
         private ScreenInfo screen;
         private double cell, art;
-        private const double HoverScale = 1.28;
-        private double HoverLift { get { return Math.Max(8, art * .13); } }
+        private readonly Dictionary<string, Border> indicators = new Dictionary<string, Border>(StringComparer.OrdinalIgnoreCase);
+        private string activeApp;
+        private double HoverScale { get { return ui.Settings.MagnifyScale; } }
+        private double HoverLift { get { return Math.Max(8, art * .13) * (HoverScale - 1) / .28; } }
         private AnimationClock slideClock;
         private SlideCurve curve;
         private static PinDrag drag;
@@ -121,7 +123,7 @@ namespace Lunaris
                 Background = Brushes.Transparent };
             // Only the backdrop casts a shadow. The artwork can paint above the
             // rim without passing through an effect rendered at the plate size.
-            plate = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(15),
+            plate = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(DesignTokens.RadiusWindow),
                 Effect = Visuals.Shadow(10, 3, .45), IsHitTestVisible = false };
             strip.Margin = new Thickness(6, 3, 6, 3);
             surface.Children.Add(plate);
@@ -146,17 +148,8 @@ namespace Lunaris
         {
             themeChanged = true;
             var material = Appearance.Glass;
-            if (material != null)
-            {
-                plate.Background = material.Dock;
-                plate.BorderBrush = material.Rim;
-                return;
-            }
-            Color top=Visuals.Mix(Appearance.Surface.Color,Appearance.Panel.Color,.68);
-            Color bottom=Visuals.Mix(Appearance.Surface.Color,Appearance.Border.Color,.16);
-            top.A=245; bottom.A=236;
-            plate.Background = new LinearGradientBrush(top,bottom,90);
-            plate.BorderBrush = Appearance.Border;
+            plate.Background = Appearance.DockBrush(ui.Settings.DockOpacity);
+            plate.BorderBrush = material == null ? Appearance.Border : material.Rim;
         }
 
         // Hermite interpolation keeps position and velocity continuous when the pointer
@@ -245,8 +238,12 @@ namespace Lunaris
             this.screen = screen;
             strip.Children.Clear();
             slots.Clear();
+            indicators.Clear();
+            plate.Background = Appearance.DockBrush(ui.Settings.DockOpacity);
             art = nextArt;
-            cell = Math.Ceiling(art * 1.18 + 4);
+            cell = Math.Ceiling(art * 1.18 + ui.Settings.DockSpacing);
+            double side = Math.Max(9, Math.Ceiling((art * HoverScale - cell) / 2) + 2);
+            surface.Margin = new Thickness(side, 0, side, 5);
             var pinned = ui.DockPins();
             var used = new HashSet<string>(pinned.Where(p => p.App != null).Select(p => p.App.Id), StringComparer.OrdinalIgnoreCase);
             var running = ui.Windows.Where(w => !String.IsNullOrWhiteSpace(w.AppId)).Select(w => ui.FindApp(w.AppId))
@@ -255,7 +252,9 @@ namespace Lunaris
             var entries = pinned.Concat(running).ToList();
             foreach (string stale in launchOffsets.Keys.Where(id => !used.Contains(id)).ToArray())
                 launchOffsets.Remove(stale);
-            double space = bounds.Width / screen.Scale - 65 - cell;
+            // Account for the first button, both automatic dividers, the strip padding
+            // and the magnification allowance before reserving an overflow slot.
+            double space = bounds.Width / screen.Scale - 2 * side - 32 - cell;
             bool overflow = entries.Count > 0 && entries.Sum(entry => ItemWidth(entry)) > space;
             if (overflow) space -= cell;
             MakeButton(null);
@@ -273,7 +272,7 @@ namespace Lunaris
             {
                 var more = Visuals.Button("Dock.More", Loc.Get("MoreApps"));
                 more.Tag = "overflow";
-                more.Width = more.Height = cell;
+                more.Width = cell; more.Height = TileHeight;
                 var glyph = Visuals.Label("•••", Math.Max(10, art * .40), "#E4E6F1"); glyph.Foreground = Appearance.Text;
                 glyph.HorizontalAlignment = HorizontalAlignment.Center;
                 glyph.VerticalAlignment = VerticalAlignment.Center;
@@ -309,9 +308,24 @@ namespace Lunaris
             place(playing ? Math.Min(bounds.Width, Math.Max(oldWidth, width)) : width);
         }
 
+        private double TileHeight { get { return Math.Ceiling(art * 1.18 + 4); } }
+
+        internal void UpdateActiveWindow() { MarkForeground(GetForegroundWindow()); }
+
+        private void MarkForeground(IntPtr foreground)
+        {
+            var window = ui.Windows.FirstOrDefault(w => w.Handle == foreground);
+            string id = window == null ? null : window.AppId;
+            if (String.Equals(activeApp, id, StringComparison.OrdinalIgnoreCase)) return;
+            Border mark;
+            if (activeApp != null && indicators.TryGetValue(activeApp, out mark)) mark.Width = 3;
+            activeApp = id;
+            if (activeApp != null && indicators.TryGetValue(activeApp, out mark)) mark.Width = 12;
+        }
+
         private void Separator(string key)
         {
-            strip.Children.Add(new Border { Tag = key, Width = 1, Height = art * .74, Background = Appearance.Muted, Opacity = .42,
+            strip.Children.Add(new Border { Tag = key, Width = 1, Height = art * .48, Background = Appearance.Muted, Opacity = .5,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) });
         }
 
@@ -321,10 +335,9 @@ namespace Lunaris
         {
             var button = Visuals.Button("Dock.Separator", item.Name);
             button.Tag = item.Key;
-            button.Focusable = false;
-            button.Width = ItemWidth(item); button.Height = cell; button.Cursor = Cursors.SizeWE;
-            button.Content = new Border { Width = 2, Height = art * .74, Background = Appearance.Muted,
-                CornerRadius = new CornerRadius(1), Opacity = .75, VerticalAlignment = VerticalAlignment.Center,
+            button.Width = ItemWidth(item); button.Height = TileHeight; button.Cursor = Cursors.SizeWE;
+            button.Content = new Border { Width = 3, Height = art * .74, Background = Appearance.Muted,
+                CornerRadius = new CornerRadius(1.5), VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center };
             AttachMenu(button, menu => FillItemMenu(menu, item));
             EnableDrag(button, item.Key);
@@ -337,10 +350,10 @@ namespace Lunaris
             var app = first ? null : item.App;
             bool folder = !first && (item.Folder != null || app.DirectoryPath != null);
             var target = ui.IconFor(app, first ? null : item.Folder, first ? null : item.Children);
-            var button = Visuals.Button(first ? "OpenLaunchpad" : folder ? "Dock.Folder" : "Dock.App", first ? Loc.Get("Start") : item.Name);
+            var button = Visuals.Button(first ? "OpenLaunchpad" : folder ? "Dock.Folder" : "Dock.App",
+                first ? Loc.Get("Start") : item.Name, keyboardOnlyFocus: !first && !folder);
             button.Tag = first ? "start" : "app:" + (app == null ? item.Key : app.Id);
-            button.Focusable = false;
-            button.Width = cell; button.Height = cell;
+            button.Width = cell; button.Height = TileHeight;
             var canvas = new Grid();
             var image = MagnifyingArt(button, ui.IconArt(target, art));
             if (app != null && !folder) {
@@ -368,9 +381,14 @@ namespace Lunaris
                 button.ToolTip = Visuals.Tip(Loc.Get("Start") + "\n" + status);
             }
             canvas.Children.Add(image);
-            if (app != null && !folder && ui.WindowsFor(app.Id).Count > 0)
-                canvas.Children.Add(new Ellipse { Height = 3, Width = 3, Fill = Appearance.Text,
-                    VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center });
+            if (app != null && !folder && ui.WindowsFor(app.Id).Count > 0) {
+                var mark = new Border { Height = 3, Width = String.Equals(app.Id, activeApp, StringComparison.OrdinalIgnoreCase) ? 12 : 3,
+                    Background = Appearance.Text, CornerRadius = new CornerRadius(1.5),
+                    Margin = new Thickness(0, art + 4, 0, 0), IsHitTestVisible = false,
+                    VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+                indicators[app.Id] = mark;
+                canvas.Children.Add(mark);
+            }
             button.Content = canvas;
             ui.MarkIconButton(button, target);
             if (first)
@@ -433,9 +451,9 @@ namespace Lunaris
         {
             if (drag != null) { factor = 1; y = 0; }
             if (Appearance.Motion) {
-                Visuals.Animate(scale, ScaleTransform.ScaleXProperty, factor, 130);
-                Visuals.Animate(scale, ScaleTransform.ScaleYProperty, factor, 130);
-                Visuals.Animate(raise, TranslateTransform.YProperty, y, 130);
+                Visuals.Animate(scale, ScaleTransform.ScaleXProperty, factor, DesignTokens.MotionShort);
+                Visuals.Animate(scale, ScaleTransform.ScaleYProperty, factor, DesignTokens.MotionShort);
+                Visuals.Animate(raise, TranslateTransform.YProperty, y, DesignTokens.MotionShort);
             } else {
                 scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);
                 scale.BeginAnimation(ScaleTransform.ScaleYProperty,null);

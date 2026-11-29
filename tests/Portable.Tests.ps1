@@ -8,8 +8,8 @@ param(
     [switch]$StoreOnly
 )
 $ErrorActionPreference = 'Stop'
-if (!$ZipPath) { $ZipPath = Join-Path $PSScriptRoot '..\release\1.3.1.10\LunarisDock-1.3.1.10-x64-Portable.zip' }
-if (!$OutDir) { $OutDir = Join-Path $PSScriptRoot '..\build\test-results\1.3.1.10\portable' }
+if (!$ZipPath) { $ZipPath = Join-Path $PSScriptRoot '..\release\1.3.1.12\LunarisDock-1.3.1.12-x64-Portable.zip' }
+if (!$OutDir) { $OutDir = Join-Path $PSScriptRoot '..\build\test-results\1.3.1.12\portable' }
 $zipFile = Get-Item -LiteralPath $ZipPath
 $log = [IO.Path]::GetFullPath($OutDir)
 [void][IO.Directory]::CreateDirectory($log)

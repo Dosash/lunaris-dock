@@ -1,5 +1,5 @@
 ﻿#ifndef ProductVersion
-  #define ProductVersion "1.3.1.10"
+  #define ProductVersion "1.3.1.12"
 #endif
 
 [Setup]

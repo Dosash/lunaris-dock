@@ -81,7 +81,7 @@ namespace Lunaris
                 if (source != null) source.AddHook(OnSystemAppearanceChanged);
             };
 
-            glass.CornerRadius = shadow.CornerRadius = new CornerRadius(25);
+            glass.CornerRadius = shadow.CornerRadius = new CornerRadius(DesignTokens.RadiusLaunch);
             glass.Margin = shadow.Margin = new Thickness(13,8,13,13);
             shadow.IsHitTestVisible = false; shadow.BorderThickness = new Thickness(1);
             glass.BorderThickness = new Thickness(1);
@@ -95,7 +95,7 @@ namespace Lunaris
             layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             layout.RowDefinitions.Add(new RowDefinition());
             layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(27) });
-            var header = new Grid { Height = 48, Margin = new Thickness(1,0,1,7) };
+            var header = new Grid { MinHeight = 48, Margin = new Thickness(1,0,1,7) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition());
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -115,12 +115,12 @@ namespace Lunaris
             backButton.Drop += delegate(object sender, DragEventArgs e) { DropInto(e, ParentFolder()); };
             backButton.Visibility = Visibility.Collapsed;
             header.Children.Add(backButton);
-            title = Text(Loc.Get("Apps"), 24); title.FontFamily = UiFonts.Display; title.FontWeight = FontWeights.Medium;
+            title = Text(Loc.Get("Apps"), DesignTokens.Title); title.FontFamily = UiFonts.Display; title.FontWeight = FontWeights.Medium;
             title.TextTrimming = TextTrimming.CharacterEllipsis;
             title.Margin = new Thickness(0, 0, 8, 0);
             Visuals.Identify(title, "Launchpad.Title", title.Text);
             var heading = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            breadcrumb = Text("", 11);
+            breadcrumb = Text("", 12);
             breadcrumb.TextTrimming = TextTrimming.CharacterEllipsis;
             breadcrumb.Visibility = Visibility.Collapsed;
             Visuals.Identify(breadcrumb, "Launchpad.Folder.Path", Loc.Get("FolderPath"));
@@ -128,17 +128,20 @@ namespace Lunaris
             heading.Children.Add(title);
             Grid.SetColumn(heading,1); header.Children.Add(heading);
 
-            searchFrame.Width = 160; searchFrame.Height = 29; searchFrame.VerticalAlignment = VerticalAlignment.Center;
+            searchFrame.Width = 220; searchFrame.Height = 32; searchFrame.VerticalAlignment = VerticalAlignment.Center;
             searchFrame.CornerRadius = new CornerRadius(14); searchFrame.BorderThickness = new Thickness(1);
             var field = new Grid { Margin = new Thickness(9,0,8,0) };
             field.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
             field.ColumnDefinitions.Add(new ColumnDefinition());
             searchGlyph = Glyph("\uE721",12); field.Children.Add(searchGlyph);
-            placeholder = Text(Loc.Get("Search"),13); Grid.SetColumn(placeholder,1); field.Children.Add(placeholder);
-            search.FontFamily = UiFonts.Text; search.FontSize = 13; search.Background = Brushes.Transparent;
+            placeholder = Text(Loc.Get("Search")+"  ·  Ctrl+F",14);
+            placeholder.TextTrimming=TextTrimming.CharacterEllipsis;
+            Grid.SetColumn(placeholder,1); field.Children.Add(placeholder);
+            search.FontFamily = UiFonts.Text; search.FontSize = 14; search.Background = Brushes.Transparent;
             search.VerticalContentAlignment = VerticalAlignment.Center; search.BorderThickness = new Thickness(0);
             search.Padding = new Thickness(0); Visuals.Identify(search,"Search",Loc.Get("SearchApps"));
             search.MaxLength = 1024;
+            search.IsKeyboardFocusedChanged += delegate { PaintSearchFrame(); };
             Grid.SetColumn(search,1); field.Children.Add(search); searchFrame.Child = field;
             Grid.SetColumn(searchFrame,2); header.Children.Add(searchFrame);
             more = Visuals.Button("Launchpad.More",Loc.Get("Actions")); more.Width = 35; more.Height = 32;
@@ -210,13 +213,13 @@ namespace Lunaris
 
         private static TextBlock Text(string text, double size)
         {
-            return new TextBlock { Text = text, FontFamily = UiFonts.Text, FontSize = size, Foreground = Appearance.Text,
+            return new TextBlock { Text = text, FontFamily = UiFonts.Text, FontSize = size * Appearance.TextScale, Foreground = Appearance.Text,
                 VerticalAlignment = VerticalAlignment.Center };
         }
 
         private static TextBlock Glyph(string glyph, double size)
         {
-            var text = Text(glyph,size); text.FontFamily = new FontFamily("Segoe MDL2 Assets");
+            var text = Text(glyph,size); text.FontSize=size; text.FontFamily = new FontFamily("Segoe MDL2 Assets");
             text.HorizontalAlignment = HorizontalAlignment.Center; return text;
         }
 
@@ -229,15 +232,18 @@ namespace Lunaris
         internal void ApplyTheme()
         {
             navigation.Cancel();
-            navigationLogo.Source = LaunchArtwork.ForTheme();
+            navigationLogo.Source = LaunchArtwork.AtSize(22);
             PaintGlass();
             headerRule.BorderBrush = Translucent(Appearance.Muted,57);
             title.Foreground = Appearance.Text; searchGlyph.Foreground = Appearance.Muted; placeholder.Foreground = Appearance.Muted;
+            placeholder.FontSize = search.FontSize = DesignTokens.Body * Appearance.TextScale;
+            breadcrumb.FontSize = DesignTokens.Caption * Appearance.TextScale;
+            searchFrame.Height = Math.Max(32,Math.Ceiling(search.FontSize * 1.5 + 8));
             breadcrumb.Foreground = Appearance.Muted;
             search.Foreground = Appearance.Text; search.CaretBrush = Appearance.Text; search.SelectionBrush = Appearance.Selection;
             var material = Appearance.Glass;
             searchFrame.Background = material == null ? Translucent(Appearance.Panel,143) : material.Group;
-            searchFrame.BorderBrush = material == null ? Translucent(Appearance.Muted,60) : material.Rim;
+            PaintSearchFrame();
             moreCircle.BorderBrush = Appearance.Muted; ((TextBlock)moreCircle.Child).Foreground = Appearance.Text;
             empty.Foreground = Appearance.Muted;
             findFiles.Foreground = Appearance.Text;
@@ -247,6 +253,14 @@ namespace Lunaris
             BuildPills(); RenderPage(); UpdateEditorTheme();
         }
 
+        private void PaintSearchFrame()
+        {
+            var material = Appearance.Glass;
+            searchFrame.BorderBrush = search.IsKeyboardFocused ? Appearance.Accent :
+                material == null ? Appearance.Border : material.Rim;
+            searchFrame.BorderThickness = new Thickness(search.IsKeyboardFocused ? 2 : 1);
+        }
+
         private void PaintGlass()
         {
             var material = Appearance.Glass;
@@ -254,6 +268,12 @@ namespace Lunaris
             shadow.Background = material == null ? Appearance.Surface : null;
             shadow.BorderBrush = material == null ? null : Appearance.Border;
             shadow.Effect = Visuals.Shadow(15,5,Appearance.Dark ? .52 : .34);
+            if (SystemParameters.HighContrast) {
+                glass.Background = SystemColors.WindowBrush;
+                glass.BorderBrush = SystemColors.WindowTextBrush;
+                shadow.Effect = null;
+                return;
+            }
             if (material != null)
             {
                 glass.BorderBrush = material.Rim;
@@ -269,6 +289,9 @@ namespace Lunaris
                     dc.PushOpacity(.66);
                     dc.DrawRectangle(material.Pane, null, bounds);
                     dc.Pop();
+                    // Folder forms put small captions directly on the lens. Give that
+                    // surface enough tint for the captions over a bright desktop.
+                    if (EditingFolder) dc.DrawRectangle(Translucent(Appearance.Surface,160),null,bounds);
                 }
                 var lens = new DrawingBrush(optics) { Stretch = Stretch.Fill };
                 lens.Freeze();
@@ -305,10 +328,9 @@ namespace Lunaris
 
         private static Color GlassTint(Color baseColor, Color tint, double amount, byte alpha)
         {
-            return Color.FromArgb(alpha,
-                (byte)Math.Round(baseColor.R + (tint.R - baseColor.R) * amount),
-                (byte)Math.Round(baseColor.G + (tint.G - baseColor.G) * amount),
-                (byte)Math.Round(baseColor.B + (tint.B - baseColor.B) * amount));
+            Color mixed = Visuals.Mix(baseColor,tint,amount);
+            mixed.A = alpha;
+            return mixed;
         }
 
         private IntPtr OnSystemAppearanceChanged(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -390,14 +412,16 @@ namespace Lunaris
             PlacePanel();
             double w = bounds.Width/screen.Scale-glass.Margin.Left-glass.Margin.Right;
             double h = bounds.Height/screen.Scale-glass.Margin.Top-glass.Margin.Bottom;
-            columns = Math.Max(1, Math.Min(5,(int)((w-35)/97)));
-            searchFrame.Width = w >= 470 ? 158 : w >= 360 ? 110 : 76;
-            title.FontSize = w >= 450 ? 24 : 19;
+            double typeScale = Appearance.TextScale;
+            columns = Math.Max(1, Math.Min(5,(int)((w-35)/Math.Max(97,86*typeScale))));
+            searchFrame.Width = Math.Min(220, Math.Max(64, w * .36));
+            title.FontSize = (w >= 450 ? DesignTokens.Title : DesignTokens.Section) * typeScale;
             glass.Padding = new Thickness(w < 460 ? 10 : 20, h < 390 ? 2 : 12, w < 460 ? 10 : 20, 5);
             pills.Measure(new Size(Math.Max(50,w-glass.Padding.Left-glass.Padding.Right-4),Double.PositiveInfinity));
-            double available = Math.Max(40,h-glass.Padding.Top-glass.Padding.Bottom-58-pills.DesiredSize.Height-30);
-            rows = Math.Max(1,Math.Min(4,(int)(available/99)));
-            iconSize = Math.Max(18,Math.Min(61,available/rows-40));
+            headerRule.Measure(new Size(Math.Max(50,w-glass.Padding.Left-glass.Padding.Right),Double.PositiveInfinity));
+            double available = Math.Max(40,h-glass.Padding.Top-glass.Padding.Bottom-Math.Max(58,headerRule.DesiredSize.Height)-pills.DesiredSize.Height-30);
+            rows = Math.Max(1,Math.Min(4,(int)(available/(65+34*typeScale))));
+            iconSize = Math.Max(18,Math.Min(61,available/rows-34*typeScale-6));
             cellWidth = Math.Max(45,(w-glass.Padding.Left-glass.Padding.Right-3)/columns);
             RefreshCatalog();
         }
@@ -407,6 +431,14 @@ namespace Lunaris
             if (!IsVisible || closing) return;
             navigation.Cancel();
             closing = true; outside.Stop(); Animate(false, true);
+        }
+
+        internal void DismissForFullscreen()
+        {
+            if (!IsVisible) return;
+            navigation.Cancel();
+            outside.Stop();
+            FinishFlight(false);
         }
 
         // While zooming, let the layered window cover both endpoints so Windows

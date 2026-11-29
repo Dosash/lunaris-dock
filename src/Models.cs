@@ -31,7 +31,7 @@ namespace Lunaris
     }
 
     [DataContract]
-    public sealed class UserSettings
+    public sealed partial class UserSettings
     {
         public const string DefaultCustomSurface = "#27283D";
         public const string DefaultCustomText = "#F5F2FF";
@@ -41,6 +41,12 @@ namespace Lunaris
         [DataMember] public List<IconDesign> IconDesigns = new List<IconDesign>();
         [DataMember] public double Size = 48;
         [DataMember] public bool Magnify = true;
+        [DataMember] public double DockSpacing = 4;
+        [DataMember] public double DockOpacity = .90;
+        [DataMember] public double MagnifyScale = 1.28;
+        [DataMember(EmitDefaultValue = false)] public DockStyle SavedDockStyle;
+        [DataMember(EmitDefaultValue = false)] public List<string> StatusBarOrder;
+        [DataMember(EmitDefaultValue = false)] public List<string> HiddenStatusItems;
         [DataMember] public bool Startup;
         [DataMember] public bool ReplaceTaskbar;
         [DataMember] public bool HideDockWhenCovered = true;
@@ -62,6 +68,9 @@ namespace Lunaris
         {
             Size = 48;
             Magnify = true;
+            DockSpacing = 4;
+            DockOpacity = .90;
+            MagnifyScale = 1.28;
             HideDockWhenCovered = true;
             ShowStatusBar = true;
             ShowUpdateBadge = true;
@@ -78,6 +87,10 @@ namespace Lunaris
         {
             if (double.IsNaN(Size) || double.IsInfinity(Size)) Size = 48;
             Size = Math.Max(28, Math.Min(80, Size));
+            DockSpacing = Clamp(DockSpacing, 0, 24, 4);
+            DockOpacity = Clamp(DockOpacity, .35, 1, .90);
+            MagnifyScale = Clamp(MagnifyScale, 1, 1.60, 1.28);
+            if (SavedDockStyle != null) SavedDockStyle.Normalize();
             Theme = NormalizeTheme(Theme);
             Language = Loc.Normalize(Language);
             CustomSurface = NormalizeColor(CustomSurface, DefaultCustomSurface);
@@ -98,6 +111,11 @@ namespace Lunaris
             if (String.Equals(mode,"dark",StringComparison.OrdinalIgnoreCase)) return "dark";
             if (String.Equals(mode,"custom",StringComparison.OrdinalIgnoreCase)) return "custom";
             return "system";
+        }
+
+        internal static double Clamp(double value, double min, double max, double fallback)
+        {
+            return Double.IsNaN(value) || Double.IsInfinity(value) ? fallback : Math.Max(min, Math.Min(max, value));
         }
 
         internal static string NormalizeColor(string value, string fallback)

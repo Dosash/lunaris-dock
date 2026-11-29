@@ -11,7 +11,7 @@ using System.Windows.Media;
 
 namespace Lunaris
 {
-    internal sealed class StatusBarWindow : Window
+    internal sealed partial class StatusBarWindow : Window
     {
         private readonly DesktopUi ui;
         private ScreenInfo screen;
@@ -64,15 +64,13 @@ namespace Lunaris
             ((TextBlock)inputLanguage.Content).FontFamily = UiFonts.Text;
             ((TextBlock)inputLanguage.Content).FontSize = 13;
             tray = ActionButton("Tray","StatusApps","\uE76B",28,delegate { SetExpanded(!expanded); });
-            foreach (Button b in new[]{clock,notifications,battery,sound,network,inputLanguage,tray}) {
-                DockPanel.SetDock(b,Dock.Right); row.Children.Add(b);
-            }
             Visuals.Identify(apps,"StatusBar.TrayPanel",Loc.Get("StatusApps"));
             scroller = new ScrollViewer { Content = apps, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false,
                 HorizontalContentAlignment = HorizontalAlignment.Right, Visibility = Visibility.Collapsed };
             scroller.PreviewMouseWheel += (s,e) => { scroller.ScrollToHorizontalOffset(scroller.HorizontalOffset-e.Delta/3.0); e.Handled=true; };
-            row.Children.Add(scroller); frame.Child = row; Content = frame;
+            frame.Child = row; Content = frame;
+            ConfigureLayout();
             Closing += delegate {
                 closed = true; steamMenu.Cancel(); UpdateTrayHost(); menus.Close();
                 if (position != null) { position.Dispose(); position = null; }
@@ -86,7 +84,7 @@ namespace Lunaris
             button.Tag = key; button.Width = width; button.MinWidth = 24; button.Focusable = false;
             button.Content = new TextBlock { Text = symbol, FontFamily = Symbols, FontSize = 15,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            button.Click += delegate { action(); };
+            button.Click += delegate { if (editingLayout) ToggleItem(button); else action(); };
             button.MouseEnter += delegate { button.Background = Appearance.Selection; };
             button.MouseLeave += delegate { button.Background = Brushes.Transparent; };
             actions.Add(button);
@@ -104,6 +102,7 @@ namespace Lunaris
                 return;
             }
             if (palette != Appearance.Surface || glass != Appearance.Glass || language != Loc.Language) ApplyTheme();
+            RefreshLayout();
             if (!IsVisible) Show();
             menus.Update();
             ((TextBlock)inputLanguage.Content).Text = menus.LanguageLabel;
@@ -119,6 +118,12 @@ namespace Lunaris
             frame.BorderBrush = glass == null ? Appearance.Border : glass.Rim;
             Title = Loc.Get("ShowStatusBar"); AutomationProperties.SetName(this,Title);
             Foreground = Appearance.Text;
+            editDone.Foreground = Appearance.Text;
+            editDone.Content = new TextBlock { Text = Loc.Get("StatusDone"), Margin = new Thickness(8,0,8,0),
+                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            SetHint(editDone,Loc.Get("StatusDone"));
+            editHelp.Foreground = Appearance.Text;
+            editHelp.Text = Loc.Get("StatusLayoutHelp");
             AutomationProperties.SetName(apps,Loc.Get("StatusApps"));
             foreach (var button in actions) {
                 button.Foreground = Appearance.Text;
@@ -159,7 +164,7 @@ namespace Lunaris
             ((TextBlock)sound.Content).Text = status.Muted || status.Volume == 0 ? "\uE74F" : "\uE767";
             SetHint(sound,status.Muted ? Loc.Get("StatusMuted") : Loc.Get("StatusSound") +
                 (status.Volume < 0 ? "" : " · " + status.Volume + "%"));
-            battery.Visibility = status.Battery < 0 ? Visibility.Collapsed : Visibility.Visible;
+            PaintItem(battery);
             if (status.Battery >= 0) {
                 batteryIndicator.SetCharge(status.Battery);
                 SetHint(battery,Loc.Get("StatusBattery") + " · " + status.Battery + "%" +

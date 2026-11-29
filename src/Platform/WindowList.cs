@@ -79,22 +79,29 @@ namespace Lunaris
             return FullscreenMonitor(true) != IntPtr.Zero;
         }
 
-        // SPI_SETWORKAREA can leave an already maximized window on a secondary
-        // display at its previous height. Resize only frames still filling the
-        // old work area. GetWindowRect includes invisible DPI-dependent borders.
+        // Maximized and arranged are distinct Windows states. Preserve the native
+        // arrangement and its restore rectangle by changing only the frame height.
         internal static void UpdateMaximizedBounds(IntPtr monitor, Rect previous, int newBottom)
         {
             EnumWindows(delegate(IntPtr hwnd, IntPtr ignored) {
-                if (!IsZoomed(hwnd) || !IsWindowVisible(hwnd) || MonitorFromWindow(hwnd, 0) != monitor ||
-                    (GetWindowLongPtr(hwnd, -16).ToInt64() & 0x00C40000) == 0) return true;
-                Rect frame, raw;
-                if (DwmGetWindowBounds(hwnd, 9, out frame, 16) != 0 || frame.Left != previous.Left || frame.Right != previous.Right ||
-                    frame.Top != previous.Top || frame.Bottom != previous.Bottom || !GetWindowRect(hwnd, out raw)) return true;
-                const uint flags = 0x0002 | 0x0004 | 0x0010 | 0x0200 | 0x4000; // NOMOVE, NOZORDER, NOACTIVATE, NOOWNERZORDER, ASYNCWINDOWPOS
-                SetWindowPos(hwnd, IntPtr.Zero, 0, 0, raw.Right - raw.Left,
-                    raw.Bottom - raw.Top + newBottom - previous.Bottom, flags);
+                if (MonitorFromWindow(hwnd, 0) == monitor) AdjustWorkAreaWindow(hwnd, previous, newBottom, true);
                 return true;
             }, IntPtr.Zero);
+        }
+
+        internal static void AdjustWorkAreaWindow(IntPtr hwnd, Rect previous, int newBottom, bool includeMaximized)
+        {
+            if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return;
+            bool maximized = includeMaximized && IsZoomed(hwnd);
+            if (!maximized && !IsWindowArranged(hwnd)) return;
+            Rect frame, raw;
+            if (DwmGetWindowBounds(hwnd, 9, out frame, 16) != 0 || frame.Bottom != previous.Bottom ||
+                frame.Top < previous.Top || frame.Left < previous.Left || frame.Right > previous.Right ||
+                !GetWindowRect(hwnd, out raw)) return;
+            if (maximized && (frame.Top != previous.Top || frame.Left != previous.Left || frame.Right != previous.Right ||
+                (GetWindowLongPtr(hwnd, -16).ToInt64() & 0x00C40000) == 0)) return;
+            const uint flags = 0x0002 | 0x0004 | 0x0010 | 0x0200 | 0x4000;
+            SetWindowPos(hwnd, IntPtr.Zero, 0, 0, raw.Right - raw.Left, raw.Bottom - raw.Top + newBottom - frame.Bottom, flags);
         }
 
         internal IntPtr FullscreenMonitor(bool primaryOnly)
@@ -103,6 +110,13 @@ namespace Lunaris
             uint pid;
             GetWindowThreadProcessId(window, out pid);
             if (window == IntPtr.Zero || pid == owner || ShellWindow(window) || IsIconic(window)) return IntPtr.Zero;
+            MonitorInfo monitor = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
+            IntPtr handle = MonitorFromWindow(window, 2);
+            if (!GetMonitorInfo(handle, ref monitor) || (primaryOnly && (monitor.Flags & 1) == 0)) return IntPtr.Zero;
+            // Exclusive Direct3D can switch the display mode before USER32 updates
+            // the game's client rectangle, or keep the launcher's caption style.
+            int notificationState;
+            if (SHQueryUserNotificationState(out notificationState) == 0 && notificationState == 3) return handle;
             // A maximized browser can paint even its title bar inside the client area.
             // Chromium removes caption and resize frame when entering actual F11 fullscreen.
             if (IsZoomed(window) && (GetWindowLongPtr(window, -16).ToInt64() & 0x00C40000) != 0) return IntPtr.Zero;
@@ -110,9 +124,6 @@ namespace Lunaris
             if (!GetClientRect(window, out client)) return IntPtr.Zero;
             Point origin = new Point();
             if (!ClientToScreen(window, ref origin)) return IntPtr.Zero;
-            MonitorInfo monitor = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
-            IntPtr handle = MonitorFromWindow(window, 2);
-            if (!GetMonitorInfo(handle, ref monitor) || (primaryOnly && (monitor.Flags & 1) == 0)) return IntPtr.Zero;
             return origin.X <= monitor.Bounds.Left && origin.Y <= monitor.Bounds.Top &&
                 origin.X + client.Right >= monitor.Bounds.Right && origin.Y + client.Bottom >= monitor.Bounds.Bottom ? handle : IntPtr.Zero;
         }
@@ -237,7 +248,9 @@ namespace Lunaris
         [DllImport("user32.dll")] private static extern bool IsHungAppWindow(IntPtr window);
         [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr window);
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
-        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] internal static extern bool IsWindowArranged(IntPtr window);
+        [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
         [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr window, int cmd);
         [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint source, uint target, bool attach);
         [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();

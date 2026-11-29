@@ -10,11 +10,12 @@
     <Setter Property="Template"><Setter.Value>
       <ControlTemplate TargetType="Button">
         <Border x:Name="face" Background="{TemplateBinding Background}" BorderBrush="Transparent"
-                BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                BorderThickness="2" CornerRadius="8" Padding="{TemplateBinding Padding}">
           <ContentPresenter VerticalAlignment="Center"/>
         </Border>
         <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="face" Property="Background" Value="{DynamicResource MenuHover}"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="face" Property="Opacity" Value=".4"/></Trigger>
           <Trigger Property="IsPressed" Value="True"><Setter TargetName="face" Property="Background" Value="{DynamicResource MenuSelection}"/></Trigger>
           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="face" Property="BorderBrush" Value="{DynamicResource MenuAccent}"/></Trigger>
         </ControlTemplate.Triggers>
@@ -41,7 +42,7 @@
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template"><Setter.Value>
       <ControlTemplate TargetType="CheckBox">
-        <Border x:Name="row" Background="Transparent" BorderBrush="Transparent" CornerRadius="8" BorderThickness="1" Padding="4,3">
+        <Border x:Name="row" Background="Transparent" BorderBrush="Transparent" CornerRadius="8" BorderThickness="2" Padding="4,3">
           <DockPanel>
             <Grid DockPanel.Dock="Right" Width="34" Height="20" Margin="12,0,0,0" VerticalAlignment="Center">
               <Border x:Name="well" Background="{DynamicResource MenuSwitchOff}" CornerRadius="10"/>
@@ -55,7 +56,7 @@
         </Border>
         <ControlTemplate.Triggers>
           <Trigger Property="IsChecked" Value="True"><Setter TargetName="well" Property="Background" Value="{DynamicResource MenuActive}"/></Trigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="row" Property="Opacity" Value=".62"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="row" Property="Opacity" Value=".4"/></Trigger>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="row" Property="Background" Value="{DynamicResource MenuHover}"/></Trigger>
           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="row" Property="BorderBrush" Value="{DynamicResource MenuAccent}"/></Trigger>
         </ControlTemplate.Triggers>
@@ -74,7 +75,7 @@
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template"><Setter.Value>
       <ControlTemplate TargetType="Slider">
-        <Border x:Name="outline" BorderBrush="Transparent" BorderThickness="1" CornerRadius="15" Padding="2">
+        <Border x:Name="outline" BorderBrush="Transparent" BorderThickness="2" CornerRadius="12" Padding="2">
           <Grid Height="26" Background="Transparent">
             <Border Height="14" VerticalAlignment="Center" Background="{DynamicResource MenuRail}" CornerRadius="7"/>
             <Track x:Name="PART_Track">
@@ -99,6 +100,7 @@
           </Grid>
         </Border>
         <ControlTemplate.Triggers>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="outline" Property="Opacity" Value=".4"/></Trigger>
           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="outline" Property="BorderBrush" Value="{DynamicResource MenuAccent}"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate>

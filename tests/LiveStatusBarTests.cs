@@ -32,6 +32,89 @@ internal static partial class PreviewTests
     struct AppBarData { public int Size; public IntPtr Window; public uint Callback,Edge; public NativeRect Rect; public IntPtr Parameter; }
     [DllImport("shell32.dll")] static extern UIntPtr SHAppBarMessage(uint msg,ref AppBarData data);
     [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] static extern int FrameBounds(IntPtr hwnd,int attribute,out NativeRect bounds,int size);
+    [DllImport("user32.dll")] static extern bool IsWindowArranged(IntPtr hwnd);
+
+    static void DragFixtureCaption(Form form, NativeRect frame, System.Drawing.Point target, int hold)
+    {
+        var grip = new System.Drawing.Point((frame.Left+frame.Right)/2,frame.Top+18);
+        SetCursorPos(grip.X,grip.Y);
+        form.Activate();
+        if (GetForegroundWindow()!=form.Handle || WindowFromPoint(grip)!=form.Handle)
+            throw new Exception("The test window does not own the caption under the pointer.");
+        // A worker delivers the hardware input while the UI thread pumps the native move loop.
+        var drag = new System.Threading.Thread(delegate() {
+            mouse_event(2,0,0,0,UIntPtr.Zero);
+            try {
+                for (int step=1;step<=18;step++) {
+                    System.Threading.Thread.Sleep(19);
+                    SetCursorPos(grip.X+(target.X-grip.X)*step/18,grip.Y+(target.Y-grip.Y)*step/18);
+                }
+                System.Threading.Thread.Sleep(hold);
+            } finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
+        });
+        drag.Start();
+        while (drag.IsAlive) { Application.DoEvents(); System.Threading.Thread.Sleep(10); }
+        Application.DoEvents();
+    }
+
+    static void CheckSideSnap(Screen screen, bool left, bool useMouse)
+    {
+        using (var form = new Form { Text = "Lunaris Snap fixture", StartPosition = FormStartPosition.Manual,
+            Bounds = new System.Drawing.Rectangle(screen.WorkingArea.Left + 60, screen.WorkingArea.Top + 60, 400, 260) })
+        {
+            form.Show();
+            form.Activate();
+            Until(delegate { Application.DoEvents(); return GetForegroundWindow() == form.Handle; }, "the Snap fixture has focus");
+            NativeRect original;
+            if (!GetWindowRect(form.Handle,out original)) throw new Exception("Missing fixture bounds before snapping.");
+            SetCursorPos((original.Left+original.Right)/2,(original.Top+original.Bottom)/2);
+            // Wait out Snap Assist from the previous form before dispatching the next chord.
+            var settle = Stopwatch.StartNew();
+            while (settle.ElapsedMilliseconds < 450) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+            form.Activate();
+            if (GetForegroundWindow()!=form.Handle) throw new Exception("Snap fixture lost focus before the chord.");
+            if (new[]{0x10,0x11,0x12,0x5B,0x5C}.Any(key => GetAsyncKeyState(key) < 0))
+                throw new Exception("A modifier is held before the Snap check.");
+            ushort arrow = (ushort)(left ? 0x25 : 0x27);
+            var chord = new[] { new KeyboardInput { Type=1, Key=0x5B, Flags=1 },
+                new KeyboardInput { Type=1, Key=arrow, Flags=1 }, new KeyboardInput { Type=1, Key=arrow, Flags=3 },
+                new KeyboardInput { Type=1, Key=0x5B, Flags=3 } };
+            if (useMouse) {
+                NativeRect frame;
+                if (FrameBounds(form.Handle,9,out frame,16)!=0) throw new Exception("Missing fixture frame.");
+                var target = new System.Drawing.Point(left ? screen.Bounds.Left : screen.Bounds.Right-1,
+                    screen.Bounds.Top + screen.Bounds.Height/2);
+                DragFixtureCaption(form,frame,target,400);
+            }
+            else if (SendInput(4,chord,Marshal.SizeOf(typeof(KeyboardInput))) != 4) throw new Exception("Snap input failed.");
+            string lastGeometry = "";
+            Until(delegate {
+                Application.DoEvents();
+                NativeRect frame;
+                var data = new MonitorData { Size = Marshal.SizeOf(typeof(MonitorData)) };
+                if (!GetMonitorInfo(MonitorFromWindow(form.Handle,0),ref data) ||
+                    FrameBounds(form.Handle,9,out frame,16)!=0) return false;
+                bool arranged = IsWindowArranged(form.Handle);
+                string geometry = String.Format("Snap {0} arranged={1} frame={2},{3}..{4},{5} work={6},{7}..{8},{9} monitorBottom={10}",
+                    left ? "left" : "right", arranged, frame.Left,frame.Top,frame.Right,frame.Bottom,
+                    data.Work.Left,data.Work.Top,data.Work.Right,data.Work.Bottom,data.Monitor.Bottom);
+                if (lastGeometry != geometry) { lastGeometry = geometry; Console.WriteLine(geometry); }
+                return arranged && data.Monitor.Left == screen.Bounds.Left && Math.Abs(frame.Top-data.Work.Top)<=2 && Math.Abs(frame.Bottom-data.Monitor.Bottom)<=2 &&
+                    (left ? Math.Abs(frame.Left-data.Work.Left)<=2 : Math.Abs(frame.Right-data.Work.Right)<=2) &&
+                    frame.Right-frame.Left < data.Work.Right-data.Work.Left;
+            },(useMouse ? "edge drag " : "Win+")+(left ? "Left" : "Right")+" snaps to the physical bottom on "+screen.DeviceName);
+            NativeRect snapped;
+            if (FrameBounds(form.Handle,9,out snapped,16)!=0) throw new Exception("Missing snapped frame.");
+            var centre = new System.Drawing.Point((snapped.Left+snapped.Right)/2+(left ? 120 : -120),snapped.Top+160);
+            DragFixtureCaption(form,snapped,centre,30);
+            Until(delegate {
+                Application.DoEvents();
+                NativeRect raw;
+                return !IsWindowArranged(form.Handle) && GetWindowRect(form.Handle,out raw) &&
+                    raw.Right-raw.Left == original.Right-original.Left && raw.Bottom-raw.Top == original.Bottom-original.Top;
+            }, "detaching the arranged fixture restores its original size");
+        }
+    }
 
     static void CheckMaximize()
     {
@@ -51,6 +134,11 @@ internal static partial class PreviewTests
                     data.Work.Bottom==data.Monitor.Bottom && FrameBounds(form.Handle,9,out frame,16)==0 &&
                     frame.Bottom==data.Work.Bottom && frame.Top==data.Work.Top;
             },"maximized window reaches the physical bottom and respects the work-area top on "+screen.DeviceName);
+            form.Close();
+            foreach (bool useMouse in new[]{false,true}) {
+                CheckSideSnap(screen,true,useMouse);
+                CheckSideSnap(screen,false,useMouse);
+            }
         }
     }
 
@@ -210,7 +298,7 @@ internal static partial class PreviewTests
             Console.WriteLine("PASS running Dock PID {0}, matching guardian PID {1}, existing Explorer taskbar hidden",dockId,guardianId);
 
             var bars=Roots().Where(r=>r.Current.AutomationId=="StatusBar" && Visible(r)).ToArray();
-            if(bars.Length==0 && scenario!="WorkArea") throw new Exception("No visible status bar belongs to the selected Dock PID.");
+            if(bars.Length==0 && scenario!="WorkArea" && scenario!="Fullscreen") throw new Exception("No visible status bar belongs to the selected Dock PID.");
             foreach(var item in bars) {
                 CheckAppBar(item);
                 if(!allowLegacyStart && Control(item,"StatusBar.Start")!=null)
@@ -221,11 +309,12 @@ internal static partial class PreviewTests
             try
             {
                 if(scenario=="All" || scenario=="WorkArea") CheckMaximize();
+                if(scenario=="Fullscreen") CheckExclusiveFullscreen();
                 if(scenario=="All" || scenario=="Start") CheckStartEntries(bar);
                 if(scenario=="All" || scenario=="Notifications") CheckLiveNotifications(bar);
                 if(scenario=="All" || scenario=="Tray")
                     CheckTrayBars(bars,true,requireMixedDpi,expanded=>CheckExpandedAppBar(expanded,shell));
-                if(scenario!="Start" && scenario!="Notifications" && scenario!="Tray" && scenario!="WorkArea")
+                if(scenario!="Start" && scenario!="Notifications" && scenario!="Tray" && scenario!="WorkArea" && scenario!="Fullscreen")
                     CheckStatusMenus(bar,scenario=="All" ? "Menus" : scenario);
                 if(dock.HasExited || guardian.HasExited || ExplorerTaskbar()!=shell)
                     throw new Exception("One of the original processes or the Explorer taskbar was replaced.");
