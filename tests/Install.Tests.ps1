@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$ExpectedUserSid,
-    [string]$Installer = (Join-Path $PSScriptRoot '..\release\1.3.1.12\LunarisDock-1.3.1.12-x64-Setup.exe'),
+    [string]$Installer = (Join-Path $PSScriptRoot '..\release\1.3.1.13\LunarisDock-1.3.1.13-x64-Setup.exe'),
     [string]$PreviousInstaller
 )
 $ErrorActionPreference = 'Stop'

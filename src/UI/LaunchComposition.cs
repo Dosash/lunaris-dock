@@ -10,7 +10,6 @@ namespace Lunaris
     // temporary presenter spans the button and the panel without resizing either.
     internal sealed class LaunchComposition : Forms.NativeWindow, IDisposable
     {
-        internal const double SamplePhase = .25;
         private Device device;
         private Target target;
         private Visual visual;
@@ -60,8 +59,8 @@ namespace Lunaris
             Marshal.ThrowExceptionForHR(DwmSetWindowAttribute(hwnd, 13, ref value, sizeof(int))); // DWMWA_CLOAK
         }
 
-        internal long Play(Rect panel, Rect button, IntPtr dock, Point centre, int frames, Func<double,double> ease,
-            double from, double to, double alpha, double endAlpha)
+        internal long Play(Rect panel, Rect button, IntPtr dock, Point centre, double duration, bool opening,
+            double from, double to, double alpha)
         {
             hostBounds = Rect.Union(panel, button);
             var offset = new Point(panel.Left-hostBounds.Left, panel.Top-hostBounds.Top);
@@ -73,28 +72,41 @@ namespace Lunaris
             try {
                 device.CreateAnimation(out size);
                 device.CreateAnimation(out opacity);
-                // Keep discontinuities away from the compositor's rounded refresh
-                // timestamps. Interior samples still span exactly one 60 Hz period.
-                for (int i = 0; i < frames; ++i) {
-                    double t = ease(i / (double)frames);
-                    double seconds = i == 0 ? 0 : (i + SamplePhase) / Program.AnimationFrameRate;
-                    size.AddCubic(seconds, (float)(from+(to-from)*t), 0, 0, 0);
-                    opacity.AddCubic(seconds, (float)(alpha+(endAlpha-alpha)*t), 0, 0, 0);
-                }
-                double end = (frames + SamplePhase) / Program.AnimationFrameRate;
-                size.End(end, (float)to);
-                opacity.End(end, (float)endAlpha);
+                SetCurve(size, from, to, duration, opening);
+                SetCurve(opacity, alpha, opening ? 1 : 0, duration, opening);
                 transform.AnimateX(size); transform.AnimateY(size);
                 effect.AnimateOpacity(opacity);
                 if (!cloaked) DwmFlush();
+                // Use the same QPC origin for the compositor, hit testing and reversal.
+                FrameStatistics timing;
+                device.GetFrameStatistics(out timing);
+                long begin = Math.Max(timing.CurrentTime, timing.NextEstimatedFrameTime);
+                size.SetAbsoluteBeginTime(begin);
+                opacity.SetAbsoluteBeginTime(begin);
                 device.Commit();
                 if (!SetWindowPos(Handle, dock == IntPtr.Zero ? new IntPtr(-1) : dock, (int)hostBounds.X, (int)hostBounds.Y,
                     (int)Math.Ceiling(hostBounds.Width), (int)Math.Ceiling(hostBounds.Height), 0x0050)) // SHOWWINDOW | NOACTIVATE
                     throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
                 HideOriginal();
                 SetCloak(Handle, false);
-                return Stopwatch.GetTimestamp();
+                return begin;
             } finally { Release(opacity); Release(size); }
+        }
+
+        private static void SetCurve(Animation animation, double from, double to, double duration, bool opening)
+        {
+            // Match WPF CubicEase. Closing starts with an ease-in half. The
+            // remainder (or the entire opening) follows 1 - (1 - t)^3.
+            double segmentDuration = opening ? duration : duration / 2;
+            double delta = opening ? to - from : (to - from) / 2;
+            double linear = delta / segmentDuration;
+            double quadratic = linear / segmentDuration;
+            float cubic = (float)(quadratic / segmentDuration);
+            if (!opening)
+                animation.AddCubic(0, (float)from, 0, 0, cubic);
+            animation.AddCubic(duration - segmentDuration, (float)(to - delta),
+                (float)(3 * linear), (float)(-3 * quadratic), cubic);
+            animation.End(duration, (float)to);
         }
 
         internal void Clear(bool handoff)
@@ -153,9 +165,15 @@ namespace Lunaris
         [DllImport("dcomp.dll", PreserveSig=false)] private static extern void DCompositionCreateDevice(IntPtr dxgi, ref Guid iid, out Device device);
 
         // Windows SDK dcomp.h and dcompanimation.h, in COM vtable order.
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FrameStatistics {
+            public long LastFrameTime;
+            public uint RateNumerator, RateDenominator;
+            public long CurrentTime, TimeFrequency, NextEstimatedFrameTime;
+        }
         [ComImport, Guid("C37EA93A-E7AA-450D-B16F-9746CB0407F3"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface Device {
-            void Commit(); void WaitForCommitCompletion(); void GetFrameStatistics();
+            void Commit(); void WaitForCommitCompletion(); void GetFrameStatistics(out FrameStatistics statistics);
             void CreateTargetForHwnd(IntPtr hwnd, bool topmost, out Target target);
             void CreateVisual(out Visual visual);
             void CreateSurface();
@@ -183,7 +201,7 @@ namespace Lunaris
         private interface Effect { void AnimateOpacity(Animation value); }
         [ComImport, Guid("CBFD91D9-51B2-45E4-B3DE-D19CCFB863C5"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         private interface Animation {
-            void Reset(); void SetAbsoluteBeginTime();
+            void Reset(); void SetAbsoluteBeginTime(long beginTime);
             void AddCubic(double time, float constant, float linear, float quadratic, float cubic);
             void AddSinusoidal(); void AddRepeat(); void End(double time, float value);
         }

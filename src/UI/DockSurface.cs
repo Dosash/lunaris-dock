@@ -351,7 +351,7 @@ namespace Lunaris
             bool folder = !first && (item.Folder != null || app.DirectoryPath != null);
             var target = ui.IconFor(app, first ? null : item.Folder, first ? null : item.Children);
             var button = Visuals.Button(first ? "OpenLaunchpad" : folder ? "Dock.Folder" : "Dock.App",
-                first ? Loc.Get("Start") : item.Name, keyboardOnlyFocus: !first && !folder);
+                first ? Loc.Get("Start") : item.Name, keyboardOnlyFocus: !folder);
             button.Tag = first ? "start" : "app:" + (app == null ? item.Key : app.Id);
             button.Width = cell; button.Height = TileHeight;
             var canvas = new Grid();

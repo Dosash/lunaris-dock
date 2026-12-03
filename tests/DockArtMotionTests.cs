@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -117,6 +118,16 @@ internal static class DockArtMotionTests
                 render();
                 type.GetMethod("SetRevealed",hidden).Invoke(dock,new object[]{true,false});
                 Pump(90);
+                var startTile = strip.Children.OfType<Button>().Single(b => (string)b.Tag == "start");
+                startTile.ApplyTemplate();
+                var ring = (Border)startTile.Template.FindName("ring", startTile);
+                startTile.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(dock), 0, Key.Tab) {
+                    RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                Check(startTile.Focusable && ring.Opacity == 1, "Start shows its focus ring for keyboard navigation");
+                startTile.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) {
+                    RoutedEvent = Mouse.PreviewMouseDownEvent });
+                Check(startTile.FocusVisualStyle == null && ring.Opacity == 0,
+                    "pressing Start with the mouse clears the keyboard outline");
                 var appTile = strip.Children.OfType<Button>().Single(b=>((string)b.Tag).StartsWith("app:") &&
                     System.Windows.Automation.AutomationProperties.GetAutomationId(b)=="Dock.App");
                 Check(appTile.Focusable && appTile.FocusVisualStyle == null && !appTile.Template.Triggers.OfType<Trigger>()

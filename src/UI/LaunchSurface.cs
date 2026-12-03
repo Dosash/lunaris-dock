@@ -45,7 +45,7 @@ namespace Lunaris
         private readonly List<LibraryItem> results = new List<LibraryItem>();
         private readonly List<Border> frames = new List<Border>();
         private int columns = 5, rows = 4, selected;
-        private AnimationFrameClock flightClock;
+        private AnimationClock flightClock;
         private LaunchComposition composition;
         private DispatcherTimer flightEnd;
         private Func<double> composedProgress;
@@ -505,16 +505,22 @@ namespace Lunaris
             double duration = Math.Max(.07, (show ? .30 : .18) * Math.Abs(to-from) / (1-small));
             var ease = new CubicEase { EasingMode = show ? EasingMode.EaseOut : EasingMode.EaseInOut };
             if (StartComposedFlight(show, from, to, alpha, duration, ease)) return;
+            StartWpfFlight(show, from, to, alpha, TimeSpan.FromSeconds(duration), ease);
+        }
+
+        private void StartWpfFlight(bool show, double from, double to, double alpha, TimeSpan duration, CubicEase ease)
+        {
             zoom.ScaleX = zoom.ScaleY = from;
             surface.Opacity = alpha;
             PlacePanel();
             if (surface.CacheMode == null) surface.CacheMode = new BitmapCache();
-            flightClock = new AnimationFrameClock(Dispatcher, delegate(double elapsed) {
-                if (elapsed >= duration) { FinishFlight(show); return; }
-                double t = ease.Ease(elapsed / duration);
-                zoom.ScaleX = zoom.ScaleY = from + (to - from) * t;
-                surface.Opacity = alpha + ((show ? 1 : 0) - alpha) * t;
-            });
+            var scale = new DoubleAnimation(from, to, duration) { EasingFunction = ease };
+            var clock = scale.CreateClock();
+            flightClock = clock;
+            clock.Completed += delegate { if (flightClock == clock) FinishFlight(show); };
+            zoom.ApplyAnimationClock(ScaleTransform.ScaleXProperty, clock);
+            zoom.ApplyAnimationClock(ScaleTransform.ScaleYProperty, clock);
+            surface.BeginAnimation(OpacityProperty, new DoubleAnimation(alpha, show ? 1 : 0, duration) { EasingFunction = ease });
         }
 
         private bool StartComposedFlight(bool show, double from, double to, double alpha, double duration, CubicEase ease)
@@ -523,17 +529,16 @@ namespace Lunaris
             if (composition == null) return false;
             try {
                 double dpi = panelScreen.Scale;
-                int frames = Math.Max(1, (int)Math.Round(duration * Program.AnimationFrameRate));
                 zoom.ScaleX = zoom.ScaleY = surface.Opacity = 1;
                 long begin = composition.Play(lastBounds, launchButton, launchDock,
-                    new Point(zoom.CenterX*dpi, zoom.CenterY*dpi), frames, ease.Ease, from, to, alpha, show ? 1 : 0);
+                    new Point(zoom.CenterX*dpi, zoom.CenterY*dpi), duration, show, from, to, alpha);
                 startScale = from; endScale = to; startAlpha = alpha; endAlpha = show ? 1 : 0;
+                Func<double> elapsed = () => (Stopwatch.GetTimestamp() - begin) / (double)Stopwatch.Frequency;
                 composedProgress = delegate {
-                    double elapsed = (Stopwatch.GetTimestamp()-begin)/(double)Stopwatch.Frequency;
-                    return ease.Ease(Math.Min(frames, Math.Max(0, Math.Floor(elapsed * Program.AnimationFrameRate - LaunchComposition.SamplePhase)))/frames);
+                    return ease.Ease(Math.Min(1, Math.Max(0, elapsed() / duration)));
                 };
                 flightEnd = new DispatcherTimer(DispatcherPriority.Render) {
-                    Interval = TimeSpan.FromSeconds((frames+1)/(double)Program.AnimationFrameRate)
+                    Interval = TimeSpan.FromSeconds(Math.Max(0, duration - elapsed()))
                 };
                 flightEnd.Tick += delegate { FinishFlight(show); };
                 flightEnd.Start();
@@ -549,8 +554,10 @@ namespace Lunaris
             if (flightEnd != null) { flightEnd.Stop(); flightEnd = null; }
             composedProgress = null;
             if (flightClock == null) return;
-            flightClock.Stop();
             flightClock = null;
+            zoom.ApplyAnimationClock(ScaleTransform.ScaleXProperty, null);
+            zoom.ApplyAnimationClock(ScaleTransform.ScaleYProperty, null);
+            surface.BeginAnimation(OpacityProperty, null);
         }
 
         private void FinishFlight(bool show)
