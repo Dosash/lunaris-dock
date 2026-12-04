@@ -239,9 +239,30 @@ internal static partial class PreviewTests
         enter();
         var start = Center(widget("Sound"),.5);
         var end = Center(widget("Clock"),.5);
-        Move(start);
-        mouse_event(2,0,0,0,UIntPtr.Zero);
-        try { Move(end); Thread.Sleep(90); }
+        var saved = SettingsStore.Load().StatusBarOrder;
+        Func<bool> unchanged = delegate {
+            var current = SettingsStore.Load().StatusBarOrder;
+            return saved == null ? current == null : current != null && saved.SequenceEqual(current);
+        };
+        Action holdOverClock = delegate {
+            Move(start); Thread.Sleep(65);
+            mouse_event(2,0,0,0,UIntPtr.Zero);
+            Thread.Sleep(65); Move(end);
+            Until(()=>Math.Abs(Center(widget("Sound"),.5).X - end.X) <= 3 &&
+                Center(widget("Clock"),.5).X < end.X - 8,
+                "held status icon follows the pointer and its neighbour makes room before drop");
+            if (!unchanged()) throw new Exception("Status drag wrote the profile while the mouse was down.");
+        };
+        try { holdOverClock(); SendKeys.SendWait("{ESC}"); }
+        finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
+        Until(()=>Center(widget("Sound"),.5)==start && Center(widget("Clock"),.5)==end &&
+            Visible(Control(bar,"StatusBar.Done")) && unchanged(),"Escape cancels the gesture and keeps customization open");
+        try {
+            holdOverClock();
+            SetCursorPos(end.X,(int)bar.Current.BoundingRectangle.Bottom+24);
+        } finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
+        Until(()=>Center(widget("Sound"),.5)==start && unchanged(),"releasing outside the status bar cancels the drop");
+        try { holdOverClock(); }
         finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
         Until(delegate {
             var order = SettingsStore.Load().StatusBarOrder;

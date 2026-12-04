@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guía de funciones · Lunaris Dock</title>
+  <link rel="stylesheet" href="features.css">
+</head>
+<body>
+  <a class="skip" href="#dock">Ir al primer apartado</a>
+  <header>
+    <div class="wrap">
+      <h1>Lunaris Dock</h1>
+      <p>Guía ilustrada del Dock y del menú Inicio para Windows 11</p>
+      <nav class="languages" aria-label="Idioma de la guía">
+        <a lang="ru" hreflang="ru" href="features.html">Русский</a>
+        <a lang="en" hreflang="en" href="features.en.html">English</a>
+        <a lang="de" hreflang="de" href="features.de.html">Deutsch</a>
+        <a lang="es" hreflang="es" href="features.es.html" aria-current="page">Español</a>
+        <a lang="zh-CN" hreflang="zh-CN" href="features.zh-CN.html">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav id="contents" aria-labelledby="toc">
+      <h2 id="toc">Contenido</h2>
+      <ul>
+        <li><a href="#dock">Anclar aplicaciones y cambiar de ventana</a></li>
+        <li><a href="#start">Buscar y abrir aplicaciones desde Inicio</a></li>
+        <li><a href="#folders">Organizar las aplicaciones en carpetas</a></li>
+        <li><a href="#status">Controlar dispositivos desde la barra superior</a></li>
+        <li><a href="#icons">Diseñar tus propios iconos</a></li>
+        <li><a href="#appearance">Personalizar el aspecto</a></li>
+        <li><a href="#screens">Elegir pantallas y ocultar el Dock</a></li>
+        <li><a href="#windows">Iniciar Lunaris con Windows</a></li>
+      </ul>
+    </nav>
+    <main>
+      <section id="dock" tabindex="-1">
+        <h2>Anclar aplicaciones y cambiar de ventana</h2>
+        <figure>
+          <img src="screenshots/dock.png" width="920" height="135" loading="lazy" alt="Dock con el botón Inicio, varias aplicaciones ancladas y el icono de Fotos ampliado">
+          <figcaption>El primer botón abre Inicio. Las líneas verticales separan los grupos de iconos.</figcaption>
+        </figure>
+        <dl>
+          <dt>Añadir elementos al Dock</dt>
+          <dd>Arrastra un archivo EXE, un acceso directo a una aplicación o una carpeta desde el Explorador hasta el hueco que quieras en el Dock. Puedes arrastrar varios elementos a la vez. Para anclar una aplicación o carpeta desde el menú Inicio de Lunaris, abre su menú contextual y elige <strong>Anclar al Dock</strong>.</dd>
+          <dt>Pasar a una ventana abierta</dt>
+          <dd>Haz clic en el icono de la aplicación. Si no tiene ventanas abiertas, el Dock la inicia. Si solo tiene una, la trae al frente. Si hay varias, elige el título de la que buscas. Un punto bajo el icono indica que la aplicación está abierta y una raya identifica la aplicación activa.</dd>
+          <dt>Abrir una carpeta</dt>
+          <dd>Al hacer clic en una carpeta del disco anclada al Dock, se abre el Explorador. Si la carpeta procede del menú Inicio de Lunaris, se abre su cuadrícula de aplicaciones.</dd>
+          <dt>Ordenar los iconos</dt>
+          <dd>Arrastra un icono anclado o elige <strong>Mover a la izquierda</strong> o <strong>Mover a la derecha</strong> en su menú. Para separar un grupo, haz clic con el botón derecho en el Dock, elige <strong>Añadir separador</strong> y arrastra la línea a su sitio. En el menú de la línea encontrarás <strong>Quitar separador</strong>. Para retirar un elemento anclado, abre su menú y elige <strong>Desanclar del Dock</strong>.</dd>
+          <dt>Ver más elementos y comandos</dt>
+          <dd>Si la fila no cabe en la pantalla, el botón «•••» muestra el resto. Al hacer clic con el botón derecho en un icono puedes abrir la configuración del Dock y el Administrador de tareas. El menú de cada aplicación también incluye un comando para iniciarla.</dd>
+        </dl>
+      </section>
+      <section id="start" tabindex="-1">
+        <h2>Buscar y abrir aplicaciones desde Inicio</h2>
+        <p>Haz clic en el primer botón del Dock. Inicio reúne las aplicaciones y carpetas del menú Inicio de Windows. En el modo normal también puedes abrirlo con una sola pulsación de la tecla <kbd>Windows</kbd>.</p>
+        <figure>
+          <a href="screenshots/start.png"><img src="screenshots/start.png" width="778" height="658" loading="lazy" alt="Menú Inicio con tema claro, campo de búsqueda, filtros y cuadrícula de aplicaciones y carpetas"></a>
+          <figcaption>La búsqueda incluye aplicaciones y carpetas. Cuando el campo está vacío, las pestañas de debajo filtran la lista.</figcaption>
+        </figure>
+        <dl>
+          <dt>Buscar una aplicación</dt>
+          <dd>Escribe parte del nombre y haz clic en un resultado. Si el campo está vacío, puedes explorar las categorías <strong>Todas</strong>, <strong>Ancladas</strong>, <strong>Abiertas</strong>, <strong>Utilidades</strong> y <strong>Multimedia</strong>. Si falta una aplicación recién instalada, elige <strong>Acciones</strong> → <strong>Actualizar aplicaciones</strong>.</dd>
+          <dt>Usar el teclado</dt>
+          <dd><kbd>Ctrl</kbd> + <kbd>F</kbd> lleva el cursor al campo de búsqueda. Usa las flechas para seleccionar un elemento, <kbd>Intro</kbd> para abrirlo y <kbd>Esc</kbd> para cerrar Inicio. Cambia de página con la rueda del ratón, los botones de página o las teclas <kbd>Re Pág</kbd> y <kbd>Av Pág</kbd>. <kbd>Ctrl</kbd> + <kbd>Inicio</kbd> y <kbd>Ctrl</kbd> + <kbd>Fin</kbd> llevan al primer y al último resultado. <kbd>Mayús</kbd> + <kbd>F10</kbd> abre el menú del elemento seleccionado.</dd>
+          <dt>Buscar un archivo o abrir herramientas de Windows</dt>
+          <dd>Escribe la consulta y elige <strong>Acciones</strong> → <strong>Buscar archivos en el Explorador</strong>. La búsqueda continúa en tu carpeta de usuario. Desde <strong>Acciones</strong> también puedes abrir el Explorador, la configuración de Windows o el cuadro de diálogo del sistema con <strong>Apagar o cerrar sesión…</strong>. Para abrir la configuración de Lunaris, elige <strong>Ajustes del Dock…</strong> o pulsa <kbd>Ctrl</kbd> + <kbd>,</kbd>.</dd>
+        </dl>
+      </section>
+      <section id="folders" tabindex="-1">
+        <h2>Organizar las aplicaciones en carpetas</h2>
+        <dl>
+          <dt>Crear una carpeta personal</dt>
+          <dd>En Inicio, elige <strong>Acciones</strong> → <strong>Nueva carpeta…</strong> o pulsa <kbd>Ctrl</kbd> + <kbd>Mayús</kbd> + <kbd>N</kbd>. Escribe un nombre y pulsa <strong>Crear</strong>. Para crear una subcarpeta, abre primero la carpeta que la va a contener.</dd>
+          <dt>Añadir y ordenar aplicaciones</dt>
+          <dd>Haz clic con el botón derecho en la carpeta, elige <strong>Añadir aplicaciones…</strong>, busca las aplicaciones que quieras y confirma la selección. Para mover un elemento, arrástralo al centro de la carpeta de destino o elige <strong>Mover a una carpeta…</strong>. En <strong>Acciones</strong> puedes ordenar con <strong>Por orden alfabético</strong> o <strong>Orden manual</strong>. Con el orden manual, arrastra los elementos entre sus vecinos, usa <strong>Adelantar</strong> o <strong>Retrasar</strong>, o pulsa <kbd>Ctrl</kbd> + <kbd>Mayús</kbd> con la flecha izquierda o derecha.</dd>
+          <dt>Volver, cambiar el nombre o deshacer una carpeta</dt>
+          <dd>Abre la carpeta con un clic. El botón Atrás y <kbd>Alt</kbd> + <kbd>←</kbd> suben un nivel. <strong>Todas</strong> vuelve a la raíz. Puedes cambiar el nombre de una carpeta personal desde su menú o con <kbd>F2</kbd>. El comando <strong>Eliminar la carpeta y devolver su contenido</strong> traslada su contenido al nivel superior.</dd>
+        </dl>
+      </section>
+      <section id="status" tabindex="-1">
+        <h2>Controlar dispositivos desde la barra superior</h2>
+        <p>Activa <strong>Ajustes…</strong> → <strong>Escritorio</strong> → <strong>Mostrar la barra de estado superior</strong>. La barra aparece en las pantallas seleccionadas para el Dock.</p>
+        <h3>Sonido, conexiones y pantallas</h3>
+        <dl>
+          <dt>Cambiar de altavoces o micrófono</dt>
+          <dd>Haz clic en el altavoz. En <strong>Salida</strong> y <strong>Entrada</strong>, elige el dispositivo predeterminado para cada función. El control de nivel y el botón de silencio de cada apartado actúan sobre el dispositivo seleccionado en él.</dd>
+          <dt>Conectarse a una red</dt>
+          <dd>Haz clic en el icono de red para ver el estado de Ethernet y las redes Wi-Fi disponibles. Elige la red, introduce la contraseña si aparece el campo correspondiente y pulsa <strong>Conectar</strong>. Para la red actual está disponible <strong>Desconectar</strong>. Usa <strong>Buscar redes</strong> para actualizar la lista. Windows puede pedir permiso de ubicación para mostrar las redes cercanas.</dd>
+          <dt>Activar o desactivar conexiones inalámbricas</dt>
+          <dd>En el mismo menú puedes cambiar el estado del Wi-Fi, del Bluetooth o del modo avión. Las opciones disponibles dependen del adaptador y de los permisos de Windows. <strong>Todos los ajustes rápidos de Windows</strong> abre el panel del sistema.</dd>
+          <dt>Ver los monitores y ajustar su brillo</dt>
+          <dd>Haz clic en el icono <strong>Monitores</strong> de la barra superior y busca tu pantalla en la lista. Si permite ajustar la retroiluminación, verás su brillo actual en porcentaje y un control deslizante para cambiarlo. Las demás pantallas muestran un mensaje con su estado.</dd>
+          <dd>El ajuste se ha probado en un monitor externo HDMI con DDC/CI. Los monitores externos deben admitir DDC/CI a través de la conexión utilizada. Las pantallas integradas requieren un controlador de Windows compatible con el ajuste de brillo. Falta comprobar este caso en un portátil.</dd>
+          <dt>Guardar una combinación de niveles de brillo</dt>
+          <dd>En el menú de monitores, abre <strong>Preajustes</strong> y elige <strong>Crear preajuste</strong>. Escribe un nombre, marca las pantallas que quieras incluir y elige un porcentaje para cada una. <strong>Guardar</strong> guarda los valores. El brillo cambia cuando aplicas el ajuste guardado desde la lista. El resultado indica qué pantallas se han omitido por estar desconectadas o no admitir el ajuste. También puedes editar o eliminar los ajustes guardados.</dd>
+        </dl>
+        <div class="pair">
+          <figure>
+            <a href="screenshots/sound.png"><img src="screenshots/sound.png" width="462" height="483" loading="lazy" alt="Menú de sonido con selección de salida y un control independiente para el nivel del micrófono"></a>
+            <figcaption>Puedes ajustar por separado el volumen de salida y el nivel del micrófono.</figcaption>
+          </figure>
+          <figure>
+            <a href="screenshots/network.png"><img src="screenshots/network.png" width="491" height="462" loading="lazy" alt="Menú de red con controles de conexiones inalámbricas y lista de redes Wi-Fi"></a>
+            <figcaption>Desde la lista Wi-Fi puedes elegir una red y comprobar la conexión.</figcaption>
+          </figure>
+        </div>
+        <h3>Distribución de teclado, notificaciones y bandeja del sistema</h3>
+        <dl>
+          <dt>Escribir con otra distribución de teclado</dt>
+          <dd>Haz clic en el indicador de idioma de entrada y elige una distribución. La marca de verificación señala la que utiliza la aplicación activa.</dd>
+          <dt>Consultar las notificaciones y la batería</dt>
+          <dd>La campana y el reloj abren las notificaciones y el calendario de Windows. Si el equipo tiene batería, el porcentaje de carga aparece en la barra. El relleno del indicador usa un color neutro del tema. Por debajo del 20 %, las cifras toman un color de aviso si hay suficiente contraste. Un clic en la batería abre la configuración rápida de Windows.</dd>
+          <dt>Acceder a una aplicación en segundo plano</dt>
+          <dd>Pulsa la flecha de la bandeja del sistema. Un clic izquierdo en un icono ejecuta la acción de la aplicación y un clic derecho abre su menú. Si hay muchos iconos, desplázate con la rueda del ratón. Vuelve a pulsar la flecha para contraer la fila.</dd>
+          <dt>Elegir y ordenar los elementos de la barra</dt>
+          <dd>Haz clic con el botón derecho en la barra y elige <strong>Personalizar la barra superior</strong>. Arrastra un icono a lo largo de la barra con el botón izquierdo pulsado. El icono sigue al puntero, los de al lado se apartan y el resaltado marca el punto de inserción. Suelta el botón en ese punto para guardar el orden. Pulsa <kbd>Esc</kbd> durante el arrastre para cancelarlo. Un clic sin arrastrar oculta o vuelve a mostrar un elemento. Pulsa <strong>Listo</strong> para terminar.</dd>
+        </dl>
+        <figure class="menu-language">
+          <a href="screenshots/language.png"><img src="screenshots/language.png" width="484" height="212" loading="lazy" alt="Menú de selección de las distribuciones de teclado inglesa y rusa"></a>
+          <figcaption>Puedes cambiar la distribución del teclado directamente en la barra.</figcaption>
+        </figure>
+        <figure>
+          <a href="screenshots/battery.png"><img src="screenshots/battery.png" width="1208" height="296" loading="lazy" alt="Barra superior de una versión anterior con un indicador de batería de color y el porcentaje en su interior"></a>
+          <figcaption>Esta captura de una versión anterior muestra dónde aparecen el indicador y el porcentaje. En la versión actual el relleno tiene un color neutro.</figcaption>
+        </figure>
+      </section>
+      <section id="icons" tabindex="-1">
+        <h2>Diseñar tus propios iconos</h2>
+        <p>Haz clic con el botón derecho en una aplicación, una carpeta o el botón Inicio y elige <strong>Cambiar icono…</strong>. El editor muestra el diseño ampliado y a su tamaño real en el Dock.</p>
+        <figure>
+          <a href="screenshots/editor.png"><img src="screenshots/editor.png" width="710" height="608" loading="lazy" alt="Editor del botón Inicio con opciones de forma, colores, símbolo y posición"></a>
+          <figcaption>El símbolo del cohete aparece sobre una base de color violeta.</figcaption>
+        </figure>
+        <dl>
+          <dt>Diseñar y aplicar un icono</dt>
+          <dd>Elige una base con forma de carpeta o de baldosa, o un fondo transparente. Ajusta los colores y añade un símbolo del catálogo, un texto o una imagen PNG o ICO. Define el tamaño y la posición y pulsa <strong>Guardar</strong> para actualizar el icono en Lunaris. Para recuperar la imagen anterior, elige <strong>Restaurar original</strong> en el editor y guarda el cambio.</dd>
+          <dt>Editar varios iconos seguidos</dt>
+          <dd>En el menú del Dock o en <strong>Acciones</strong> de Inicio, activa <strong>Editar iconos con clic izquierdo</strong>. Ahora, al hacer clic en un elemento se abre el editor. Elige <strong>Terminar de editar iconos</strong> para volver a iniciar las aplicaciones con un clic.</dd>
+        </dl>
+      </section>
+      <section id="appearance" tabindex="-1">
+        <h2>Personalizar el aspecto</h2>
+        <p>Abre <strong>Ajustes…</strong> en el menú contextual del Dock. En la parte superior de <strong>Aspecto</strong> hay una vista previa del Dock. Pasa el puntero sobre uno de sus iconos o cambia el fondo de la vista previa para comprobar el resultado.</p>
+        <dl>
+          <dt>Seguir el tema de Windows</dt>
+          <dd>En <strong>Aspecto</strong>, selecciona <strong>Sistema</strong>. El Dock adopta el modo claro u oscuro de las aplicaciones de Windows. Al cambiar este modo en Configuración de Windows → Personalización → Colores, se actualizan el fondo y el texto del Dock, de la barra superior y su menú abierto, de Inicio y de la configuración de Lunaris. Puedes dejar las ventanas abiertas.</dd>
+          <dt>Elegir los colores y el acabado</dt>
+          <dd>Con <strong>Claro</strong> o <strong>Oscuro</strong>, la paleta se mantiene aunque cambie el modo de las aplicaciones de Windows. Con <strong>Personalizado</strong>, elige los colores de fondo, texto y acento con el selector o mediante un código <code>#RRGGBB</code>. <strong>Liquid Glass</strong> añade transparencias y reflejos. El acabado de cristal requiere que los efectos de transparencia de Windows estén activos. En el modo de contraste alto, Lunaris utiliza los colores del sistema.</dd>
+          <dt>Ajustar el tamaño y el espaciado</dt>
+          <dd>Prueba los estilos <strong>Compacto</strong>, <strong>Mate</strong> y <strong>Cristal lunar</strong>. En <strong>Dock</strong> puedes ajustar el tamaño y la separación de los iconos, la opacidad del Dock y cuánto se amplían los iconos al pasar el puntero. También puedes desactivar la ampliación.</dd>
+          <dt>Guardar un estilo propio</dt>
+          <dd>Pulsa <strong>Guardar mi estilo</strong>. Para recuperar esa combinación después de probar otras, pulsa <strong>Mi estilo</strong>. <strong>Restablecer apariencia</strong> restablece los valores predeterminados y <strong>Recuperar mi diseño</strong> recupera el aspecto que tenía el Dock al abrir la ventana.</dd>
+          <dt>Cambiar el idioma de la interfaz</dt>
+          <dd>En <strong>Aspecto</strong> → <strong>Idioma</strong> puedes elegir ruso, inglés, alemán, español o chino simplificado. Los textos de la interfaz cambian al instante.</dd>
+        </dl>
+        <figure class="settings">
+          <a href="screenshots/settings.png"><img src="screenshots/settings.png" width="576" height="1079" loading="lazy" alt="Configuración del Dock con una paleta personalizada, ajustes del Dock y opciones de escritorio"></a>
+          <figcaption>El tema personalizado ofrece tres campos de color para el fondo, el texto y el acento.</figcaption>
+        </figure>
+      </section>
+      <section id="screens" tabindex="-1">
+        <h2>Elegir pantallas y ocultar el Dock</h2>
+        <dl>
+          <dt>Mostrar el Dock en un segundo monitor</dt>
+          <dd>Con los monitores conectados, abre <strong>Ajustes…</strong> → <strong>Dock</strong> → <strong>Mostrar en la pantalla</strong>. Elige la pantalla principal, una pantalla concreta por su número y resolución, o todas las pantallas. La barra superior respeta la misma selección. Para abrir Inicio en una pantalla, pulsa el botón Inicio del Dock de esa pantalla.</dd>
+          <dt>Dejar espacio a una ventana</dt>
+          <dd>En <strong>Dock</strong>, activa <strong>Ocultar el Dock con ventanas maximizadas</strong>. Maximiza una ventana en la pantalla que quieras. Para que reaparezca el Dock, acerca el puntero al borde inferior de esa pantalla. En los juegos a pantalla completa, las barras e Inicio permanecen ocultos hasta que sales de ese modo.</dd>
+        </dl>
+      </section>
+      <section id="windows" tabindex="-1">
+        <h2>Iniciar Lunaris con Windows</h2>
+        <dl>
+          <dt>Probar el Dock en tu escritorio</dt>
+          <dd>Para el uso normal, instala Lunaris Dock y abre su acceso directo. Para probarlo en modo de vista previa, descomprime el ZIP portátil completo y abre <code>Тестовый запуск.cmd</code> o ejecuta el EXE con <code>--preview</code>. La barra de tareas de Windows y la tecla <kbd>Windows</kbd> siguen funcionando como de costumbre. Para salir, elige <strong>Salir del Dock</strong> en el menú contextual del primer botón del Dock.</dd>
+          <dt>Elegir la barra de tareas y el menú Inicio</dt>
+          <dd>En el modo normal, abre <strong>Ajustes…</strong> → <strong>Escritorio</strong>. Activa <strong>Reemplazar la barra de tareas</strong> para ocultar la barra de tareas de Windows mientras se ejecuta el Dock. Al salir, la barra de Windows reaparece. Si quieres que el botón Inicio de Windows abra Lunaris, activa <strong>Usar el menú Inicio del Dock</strong>. Puedes cambiar las dos opciones por separado.</dd>
+          <dt>Configurar el inicio automático o trasladar el perfil</dt>
+          <dd>En <strong>Escritorio</strong>, activa <strong>Iniciar al entrar en Windows</strong> para abrir el Dock la próxima vez que inicies sesión. La versión portátil guarda el perfil normal en <code>Data\Profile</code> y el de vista previa en <code>Data\Preview</code>. Copia toda la carpeta descomprimida para trasladar los elementos anclados, las carpetas, los iconos y la configuración.</dd>
+          <dt>Consultar la versión</dt>
+          <dd>En la configuración, ve a <strong>Acerca de Lunaris Dock</strong>. Allí encontrarás la versión instalada y los enlaces al proyecto y a la página de apoyo al desarrollador. Cuando la comprobación en línea encuentra una versión nueva, aparecen el enlace a la publicación y un aviso en el botón Inicio. Puedes desactivar ese aviso en el mismo apartado.</dd>
+          <dt>Abrir Inicio desde un acceso directo o la línea de comandos</dt>
+          <dd>Con el Dock en ejecución, usa el mismo ejecutable con <code>LunarisDock.exe --toggle</code> para abrir o cerrar Inicio, o con <code>LunarisDock.exe --exit</code> para salir. Para controlar la instancia de vista previa, añade <code>--preview</code> al comando que elijas.</dd>
+        </dl>
+      </section>
+      <footer><a href="#contents">Volver al contenido</a></footer>
+    </main>
+  </div>
+</body>
+</html>

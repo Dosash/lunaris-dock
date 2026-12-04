@@ -213,8 +213,10 @@ namespace Lunaris
 
         private static TextBlock Text(string text, double size)
         {
-            return new TextBlock { Text = text, FontFamily = UiFonts.Text, FontSize = size * Appearance.TextScale, Foreground = Appearance.Text,
+            var label = new TextBlock { Text = text, FontFamily = UiFonts.Text, FontSize = size * Appearance.TextScale,
                 VerticalAlignment = VerticalAlignment.Center };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "LibraryText");
+            return label;
         }
 
         private static TextBlock Glyph(string glyph, double size)
@@ -232,6 +234,7 @@ namespace Lunaris
         internal void ApplyTheme()
         {
             navigation.Cancel();
+            Resources["LibraryText"] = Appearance.Text;
             navigationLogo.Source = LaunchArtwork.AtSize(22);
             PaintGlass();
             headerRule.BorderBrush = Translucent(Appearance.Muted,57);

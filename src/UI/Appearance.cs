@@ -18,6 +18,7 @@ namespace Lunaris
         internal static SolidColorBrush Border { get; private set; }
         internal static SolidColorBrush Accent { get; private set; }
         internal static SolidColorBrush Selection { get; private set; }
+        internal static event Action PaletteChanged;
         internal static LiquidGlassMaterial Glass { get; private set; }
         internal static bool TransparencyEnabled { get; private set; }
         internal static double TextScale { get; private set; }
@@ -50,6 +51,7 @@ namespace Lunaris
             TransparencyEnabled = transparency;
             TextScale = textScale;
             Glass = enabled ? new LiquidGlassMaterial(Surface.Color, Panel.Color, Accent.Color, Dark) : null;
+            if (paletteChanged && PaletteChanged != null) PaletteChanged();
             return true;
         }
 

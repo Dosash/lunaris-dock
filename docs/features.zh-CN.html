@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>功能指南 · Lunaris Dock</title>
+  <link rel="stylesheet" href="features.css">
+</head>
+<body>
+  <a class="skip" href="#dock">跳至第一节</a>
+  <header>
+    <div class="wrap">
+      <h1>Lunaris Dock</h1>
+      <p>Windows 11 程序坞和启动菜单图文指南</p>
+      <nav class="languages" aria-label="指南语言">
+        <a lang="ru" hreflang="ru" href="features.html">Русский</a>
+        <a lang="en" hreflang="en" href="features.en.html">English</a>
+        <a lang="de" hreflang="de" href="features.de.html">Deutsch</a>
+        <a lang="es" hreflang="es" href="features.es.html">Español</a>
+        <a lang="zh-CN" hreflang="zh-CN" href="features.zh-CN.html" aria-current="page">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav id="contents" aria-labelledby="toc">
+      <h2 id="toc">目录</h2>
+      <ul>
+        <li><a href="#dock">固定应用与切换窗口</a></li>
+        <li><a href="#start">在启动菜单中搜索和启动应用</a></li>
+        <li><a href="#folders">用文件夹整理应用</a></li>
+        <li><a href="#status">从顶部状态栏控制设备</a></li>
+        <li><a href="#icons">设计自己的图标</a></li>
+        <li><a href="#appearance">调整外观</a></li>
+        <li><a href="#screens">选择显示器与设置程序坞自动隐藏</a></li>
+        <li><a href="#windows">随 Windows 启动</a></li>
+      </ul>
+    </nav>
+    <main>
+      <section id="dock" tabindex="-1">
+        <h2>固定应用与切换窗口</h2>
+        <figure>
+          <img src="screenshots/dock.png" width="920" height="135" loading="lazy" alt="程序坞上的开始按钮、已固定的应用，以及放大显示的“照片”图标">
+          <figcaption>第一个按钮打开启动菜单。竖线将图标分组。</figcaption>
+        </figure>
+        <dl>
+          <dt>将项目固定到程序坞</dt>
+          <dd>从文件资源管理器中，把 EXE 文件、应用快捷方式或文件夹拖到程序坞上需要的位置。也可以一次拖入多个项目。要固定 Lunaris 启动菜单中的应用或文件夹，请右键单击该项目并选择<strong>固定到程序坞</strong>。</dd>
+          <dt>切换到已打开的窗口</dt>
+          <dd>单击应用图标。如果没有打开的窗口，程序坞会启动应用。如果只有一个窗口，就会将其切换到前台。如果有多个窗口，可从列表中选择所需的窗口标题。图标下方的圆点表示应用已打开，短线表示当前活动的应用。</dd>
+          <dt>打开文件夹</dt>
+          <dd>单击从磁盘固定的文件夹，会在文件资源管理器中打开它。单击从 Lunaris 启动菜单固定的文件夹，则会显示其中的应用网格。</dd>
+          <dt>排列图标</dt>
+          <dd>把固定的图标拖到所需位置，或在其菜单中选择<strong>向左移动</strong>或<strong>向右移动</strong>。要分组，右键单击程序坞，选择<strong>添加分隔线</strong>，再将分隔线拖到合适的位置。右键单击分隔线可选择<strong>移除分隔线</strong>，右键单击已固定的项目可选择<strong>从程序坞取消固定</strong>。</dd>
+          <dt>查看其余项目和命令</dt>
+          <dd>如果一行放不下所有项目，单击“•••”即可查看其余项目。右键单击图标可以打开程序坞设置或任务管理器。应用图标的菜单里还有单独的启动命令。</dd>
+        </dl>
+      </section>
+      <section id="start" tabindex="-1">
+        <h2>在启动菜单中搜索和启动应用</h2>
+        <p>单击程序坞上的第一个按钮。Lunaris 启动菜单会列出 Windows 开始菜单中的应用和文件夹。在常规模式下，也可以按一下 <kbd>Win</kbd> 键打开它。</p>
+        <figure>
+          <a href="screenshots/start.png"><img src="screenshots/start.png" width="778" height="658" loading="lazy" alt="浅色启动菜单中的搜索框、筛选标签以及由应用和文件夹组成的网格"></a>
+          <figcaption>搜索范围包括应用和文件夹。搜索框为空时，可使用下方的标签筛选列表。</figcaption>
+        </figure>
+        <dl>
+          <dt>查找应用</dt>
+          <dd>输入名称的一部分，单击匹配的结果。搜索框为空时，可以浏览<strong>全部</strong>、<strong>已固定</strong>、<strong>已打开</strong>、<strong>实用工具</strong>或<strong>多媒体</strong>。如果刚安装的应用还没出现，选择<strong>操作</strong> → <strong>刷新应用列表</strong>。</dd>
+          <dt>使用键盘</dt>
+          <dd>按 <kbd>Ctrl</kbd> + <kbd>F</kbd> 回到搜索框，用方向键选择磁贴，按 <kbd>Enter</kbd> 打开，按 <kbd>Esc</kbd> 关闭启动菜单。可以用鼠标滚轮、翻页按钮或 <kbd>Page Up</kbd> 和 <kbd>Page Down</kbd> 翻页。<kbd>Ctrl</kbd> + <kbd>Home</kbd> 跳到第一个结果，<kbd>Ctrl</kbd> + <kbd>End</kbd> 跳到最后一个。按 <kbd>Shift</kbd> + <kbd>F10</kbd> 打开所选磁贴的菜单。</dd>
+          <dt>查找文件或打开 Windows 工具</dt>
+          <dd>输入搜索词，再选择<strong>操作</strong> → <strong>在文件资源管理器中查找文件</strong>，即可在文件资源管理器中继续搜索当前用户的文件夹。<strong>操作</strong>菜单也能打开文件资源管理器、Windows 设置，或通过<strong>电源和注销…</strong>打开系统对话框。选择<strong>程序坞设置…</strong>或按 <kbd>Ctrl</kbd> + <kbd>,</kbd> 可打开 Lunaris 设置。</dd>
+        </dl>
+      </section>
+      <section id="folders" tabindex="-1">
+        <h2>用文件夹整理应用</h2>
+        <dl>
+          <dt>创建个人文件夹</dt>
+          <dd>在启动菜单中选择<strong>操作</strong> → <strong>新建文件夹…</strong>，或按 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd>。输入名称并单击<strong>创建</strong>。要创建子文件夹，请先打开上一级文件夹。</dd>
+          <dt>添加应用并调整顺序</dt>
+          <dd>右键单击文件夹，选择<strong>添加应用…</strong>，搜索应用并确认选择。要移动磁贴，可将它拖到目标文件夹图标的中央，或选择<strong>移至文件夹…</strong>。在<strong>操作</strong>菜单中，可选择<strong>按名称排序</strong>或<strong>手动排序</strong>。手动排序时，可将磁贴拖到相邻两项之间，使用<strong>前移</strong>或<strong>后移</strong>，也可以按住 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> 再按左、右方向键。</dd>
+          <dt>返回上一级、重命名或移除文件夹</dt>
+          <dd>单击即可打开文件夹。单击返回按钮或按 <kbd>Alt</kbd> + <kbd>←</kbd> 可返回上一级，选择<strong>全部</strong>可返回最上层。要为个人文件夹重命名，请打开其右键菜单或按 <kbd>F2</kbd>。选择<strong>删除文件夹并移回其中的内容</strong>后，文件夹里的项目会移到上一级。</dd>
+        </dl>
+      </section>
+      <section id="status" tabindex="-1">
+        <h2>从顶部状态栏控制设备</h2>
+        <p>在<strong>设置…</strong> → <strong>桌面</strong>下启用<strong>显示顶部状态栏</strong>。状态栏会出现在为程序坞选定的屏幕上。</p>
+        <h3>声音、网络和显示器</h3>
+        <dl>
+          <dt>切换扬声器或麦克风</dt>
+          <dd>单击扬声器图标，在<strong>输出</strong>和<strong>输入</strong>中分别选择默认设备。每一栏的滑块和静音按钮控制该栏选中的设备。</dd>
+          <dt>连接网络</dt>
+          <dd>单击网络图标，查看以太网状态和附近可用的 Wi-Fi 网络。选择网络后，如果出现密码框，请输入密码，再单击<strong>连接</strong>。要断开当前网络，请单击<strong>断开连接</strong>。<strong>扫描网络</strong>可刷新列表。Windows 可能会要求位置访问权限以显示附近的网络。</dd>
+          <dt>控制无线连接</dt>
+          <dd>在同一菜单中可以开启或关闭 Wi-Fi、蓝牙和飞行模式。可用功能取决于适配器和 Windows 权限。选择<strong>所有 Windows 快速设置</strong>可打开系统面板。</dd>
+          <dt>查看显示器并调节亮度</dt>
+          <dd>单击顶部状态栏中单独的<strong>显示器</strong>图标，在列表里找到目标屏幕。支持硬件亮度调节的屏幕会显示当前亮度百分比和滑块。拖动滑块可调节该屏幕的背光。其他屏幕会显示相应的状态说明。</dd>
+          <dd>此功能已在支持 DDC/CI 的外接 HDMI 显示器上验证。外接显示器需要通过当前连接支持 DDC/CI。对于内置屏幕，Windows 驱动程序需要支持亮度调节。笔记本电脑内置屏幕的效果尚待实机验证。</dd>
+          <dt>保存多台显示器的亮度组合</dt>
+          <dd>在显示器菜单中打开<strong>预设</strong>，选择<strong>创建预设</strong>。输入名称，勾选要控制的显示器，再为每台分别设置亮度百分比。单击<strong>保存</strong>可保存这些数值。从列表中应用预设时，亮度才会改变。已断开或不支持调节的屏幕会被跳过，结果中会列出这些屏幕。保存的预设也可以编辑或删除。</dd>
+        </dl>
+        <div class="pair">
+          <figure>
+            <a href="screenshots/sound.png"><img src="screenshots/sound.png" width="462" height="483" loading="lazy" alt="声音菜单中可选择输出设备，麦克风有独立的音量滑块"></a>
+            <figcaption>输出音量和麦克风输入电平可以分别调节。</figcaption>
+          </figure>
+          <figure>
+            <a href="screenshots/network.png"><img src="screenshots/network.png" width="491" height="462" loading="lazy" alt="网络菜单中的无线开关和可用 Wi-Fi 网络列表"></a>
+            <figcaption>在 Wi-Fi 列表中可以选择网络并查看连接状态。</figcaption>
+          </figure>
+        </div>
+        <h3>键盘布局、通知和系统托盘</h3>
+        <dl>
+          <dt>切换输入用的键盘布局</dt>
+          <dd>单击输入语言标识，再选择键盘布局。勾号表示当前活动应用正在使用的布局。</dd>
+          <dt>查看通知和电量</dt>
+          <dd>单击铃铛或时钟可打开 Windows 通知和日历。设备装有电池时，状态栏会显示剩余电量百分比。电池图标使用主题的中性色填充。电量低于 20% 且对比度足够时，数字会以警示色显示。单击电池图标可打开 Windows 快速设置。</dd>
+          <dt>打开后台应用的命令</dt>
+          <dd>单击系统托盘箭头展开图标。左键单击图标可执行应用的操作，右键单击可打开其菜单。图标较多时，用滚轮滚动查看。再次单击箭头即可收起。</dd>
+          <dt>选择状态栏项目并调整顺序</dt>
+          <dd>右键单击状态栏并选择<strong>自定义顶部栏</strong>。按住鼠标左键，沿状态栏拖动图标。图标会跟随指针移动，相邻图标随之让开，高亮位置就是插入位置。在该位置松开按键即可保存新顺序，拖动时按 <kbd>Esc</kbd> 可取消。单击而不拖动可隐藏或重新显示项目。单击<strong>完成</strong>结束编辑。</dd>
+        </dl>
+        <figure class="menu-language">
+          <a href="screenshots/language.png"><img src="screenshots/language.png" width="484" height="212" loading="lazy" alt="键盘布局菜单中可选择英语或俄语布局"></a>
+          <figcaption>在状态栏中即可切换输入用的键盘布局。</figcaption>
+        </figure>
+        <figure>
+          <a href="screenshots/battery.png"><img src="screenshots/battery.png" width="1208" height="296" loading="lazy" alt="早期版本的顶部状态栏，电池图标中带有彩色填充和电量百分比"></a>
+          <figcaption>这张旧版截图展示电池图标和百分比的位置。当前版本以中性色填充电池图标。</figcaption>
+        </figure>
+      </section>
+      <section id="icons" tabindex="-1">
+        <h2>设计自己的图标</h2>
+        <p>右键单击应用、文件夹或开始按钮，再选择<strong>更改图标…</strong>。编辑器会同时显示放大的图案和它在程序坞中的实际大小。</p>
+        <figure>
+          <a href="screenshots/editor.png"><img src="screenshots/editor.png" width="710" height="608" loading="lazy" alt="开始按钮的图标编辑器，可设置底图形状、颜色、符号和位置"></a>
+          <figcaption>示例图标以紫色磁贴为底，上方叠放了火箭符号。</figcaption>
+        </figure>
+        <dl>
+          <dt>设计并应用图标</dt>
+          <dd>底图可选择文件夹、方块或透明背景。设置颜色后，添加一个内置符号、一段文字或一张 PNG、ICO 图片。调整大小和位置后单击<strong>保存</strong>，Lunaris 就会显示新图标。要恢复原来的图标，请在编辑器中选择<strong>恢复原图标</strong>并保存。</dd>
+          <dt>连续编辑多个图标</dt>
+          <dd>在程序坞的菜单或启动菜单的<strong>操作</strong>中启用<strong>用左键编辑图标</strong>。接下来，单击磁贴就会打开编辑器。选择<strong>结束图标编辑</strong>后，单击应用即可恢复正常启动。</dd>
+        </dl>
+      </section>
+      <section id="appearance" tabindex="-1">
+        <h2>调整外观</h2>
+        <p>在程序坞的右键菜单中打开<strong>设置…</strong>。<strong>外观</strong>区域顶部有程序坞预览。将指针移到示例图标上，或切换预览背景，即可查看效果。</p>
+        <dl>
+          <dt>跟随 Windows 主题</dt>
+          <dd>在<strong>外观</strong>中选择<strong>跟随系统</strong>。程序坞会采用 Windows 当前的浅色或深色应用模式。在“Windows 设置 → 个性化 → 颜色”中切换应用模式后，程序坞、顶部状态栏及其已打开的菜单、启动菜单和设置窗口的背景与文字都会立即更新，无须重新打开窗口。</dd>
+          <dt>选择配色和材质</dt>
+          <dd>选择<strong>浅色</strong>或<strong>深色</strong>后，即使 Windows 应用模式发生变化，也会保留所选配色。在<strong>自定义</strong>主题中，可以使用取色器或输入 <code>#RRGGBB</code> 色值来指定背景色、文字颜色和强调色。<strong>Liquid Glass</strong>可添加半透明和高光效果。玻璃效果需要开启 Windows 透明效果。使用高对比度时，Lunaris 会采用系统配色。</dd>
+          <dt>调整大小与间距</dt>
+          <dd>可以试试<strong>紧凑</strong>、<strong>哑光</strong>和<strong>月光玻璃</strong>三种样式。在<strong>程序坞</strong>区域中可以调整图标大小、间距、程序坞不透明度，以及指针悬停时的放大幅度。悬停放大也可以单独关闭。</dd>
+          <dt>保存自己的样式</dt>
+          <dd>单击<strong>保存我的样式</strong>。尝试其他设置后，单击<strong>我的样式</strong>可重新使用已保存的组合。<strong>重置外观</strong>可恢复默认外观，<strong>恢复原来的外观</strong>可还原到打开此窗口时的外观。</dd>
+          <dt>更改界面语言</dt>
+          <dd>在<strong>外观</strong> → <strong>语言</strong>中可选择俄语、英语、德语、西班牙语或简体中文，界面文字会立即更新。</dd>
+        </dl>
+        <figure class="settings">
+          <a href="screenshots/settings.png"><img src="screenshots/settings.png" width="576" height="1079" loading="lazy" alt="程序坞设置窗口中的自定义配色、程序坞选项和桌面选项"></a>
+          <figcaption>自定义主题提供背景、文字和强调色三个独立的颜色字段。</figcaption>
+        </figure>
+      </section>
+      <section id="screens" tabindex="-1">
+        <h2>选择显示器与设置程序坞自动隐藏</h2>
+        <dl>
+          <dt>在第二台显示器上显示程序坞</dt>
+          <dd>连接显示器后，打开<strong>设置…</strong> → <strong>程序坞</strong> → <strong>显示位置</strong>。可以选择主显示器、根据编号和分辨率选择某台显示器，或选择所有显示器。顶部状态栏也遵循此选择。单击哪台显示器上程序坞的开始按钮，启动菜单就会在哪台显示器上打开。</dd>
+          <dt>为窗口腾出空间</dt>
+          <dd>在<strong>程序坞</strong>中启用<strong>窗口最大化时隐藏程序坞</strong>。在所需屏幕上最大化窗口，然后将指针移到该屏幕底部边缘，即可唤出程序坞。游戏进入全屏模式时，程序坞、顶部状态栏和启动菜单会隐藏，直至退出全屏模式。</dd>
+        </dl>
+      </section>
+      <section id="windows" tabindex="-1">
+        <h2>随 Windows 启动</h2>
+        <dl>
+          <dt>在自己的桌面上试用</dt>
+          <dd>常规使用时，安装 Lunaris Dock 后打开其快捷方式。要预览，请先完整解压便携版 ZIP，然后打开 <code>Тестовый запуск.cmd</code>，或启动 EXE 时添加 <code>--preview</code>。预览时，Windows 任务栏和 <kbd>Win</kbd> 键仍照常工作。要退出，请在程序坞第一个按钮的右键菜单中选择<strong>退出程序坞</strong>。</dd>
+          <dt>选择任务栏和启动菜单</dt>
+          <dd>在常规模式下打开<strong>设置…</strong> → <strong>桌面</strong>。启用<strong>替换 Windows 任务栏</strong>后，Windows 任务栏会在程序坞运行期间隐藏，退出程序坞后恢复。要让 Windows 的开始按钮打开 Lunaris，请启用<strong>使用程序坞启动菜单替代 Windows 开始菜单</strong>。这两项设置可以分别更改。</dd>
+          <dt>设置自动启动或迁移配置</dt>
+          <dd>在<strong>桌面</strong>中启用<strong>登录 Windows 时启动</strong>后，程序坞将在下次登录时启动。便携版的常规配置保存在 <code>Data\Profile</code>，预览配置保存在 <code>Data\Preview</code>。复制整个解压后的文件夹即可迁移固定项目、文件夹、图标和设置。</dd>
+          <dt>查看版本</dt>
+          <dd>在设置中向下滚动到<strong>关于 Lunaris Dock</strong>，可查看已安装的版本，并找到项目主页和支持开发者的链接。在线检查发现新版本后，这里会出现发布页链接，开始按钮也会出现更新标记。可在同一区域关闭该标记。</dd>
+          <dt>通过快捷方式或命令行打开启动菜单</dt>
+          <dd>程序坞运行时，用同一份可执行文件运行 <code>LunarisDock.exe --toggle</code> 可打开或关闭启动菜单，运行 <code>LunarisDock.exe --exit</code> 可退出。要控制预览实例，请在相应命令中添加 <code>--preview</code>，以便使用预览配置。</dd>
+        </dl>
+      </section>
+      <footer><a href="#contents">返回目录</a></footer>
+    </main>
+  </div>
+</body>
+</html>

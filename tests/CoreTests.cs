@@ -51,10 +51,21 @@ internal class CoreTests
         first.ShowUpdateBadge = false;
         first.ShowStatusBar = false;
         first.Monitor = "saved-external-display";
+        first.BrightnessPresets.Add(new BrightnessPreset { Name = " Evening ", Displays = new List<BrightnessPresetDisplay> {
+            new BrightnessPresetDisplay { ScreenId = "External-A", Label = "Monitor A", Percent = 0 },
+            new BrightnessPresetDisplay { ScreenId = "external-a", Percent = 15 },
+            new BrightnessPresetDisplay { ScreenId = "External-B", Label = "Monitor B", Percent = 85 },
+            new BrightnessPresetDisplay { ScreenId = "Broken" }
+        }});
         first.HideDockWhenCovered=false;
         first.HideWindowsStart=true;
         SettingsStore.Save(first);
         var restored = SettingsStore.Load();
+        var savedPreset = restored.BrightnessPresets.Single();
+        Require(savedPreset.Name == "Evening" && savedPreset.Displays.Count == 2 &&
+            savedPreset.Displays[0].ScreenId == "External-A" && savedPreset.Displays[0].Percent == 0 &&
+            savedPreset.Displays[1].ScreenId == "External-B" && savedPreset.Displays[1].Percent == 85,
+            "brightness presets retain selected monitor IDs and distinct levels including zero, dropping duplicate or missing targets");
         Require(restored.DockSpacing == 7 && restored.DockOpacity == .72 && restored.MagnifyScale == 1.16 &&
             restored.SavedDockStyle.Size == 44 && restored.SavedDockStyle.Theme == "dark", "personal dock style survives restart");
         Require(!restored.ShowStatusBar, "status bar visibility persists after restart");
@@ -75,6 +86,8 @@ internal class CoreTests
         Require(SettingsStore.Load().Pins.Count == 2, "last valid backup after truncated settings");
         File.WriteAllText(path, "{\"Pins\":[\"legacy\"]}");
         var old = SettingsStore.Load();
+        Require(old.BrightnessPresets != null && old.BrightnessPresets.Count == 0,
+            "existing profiles open with an empty brightness preset list");
         Require(old.DockSpacing == 4 && old.DockOpacity == .90 && old.MagnifyScale == 1.28 && old.SavedDockStyle == null,
             "existing profiles retain their normal spacing and magnification without a saved style");
         Require(old.ShowStatusBar && old.IconDesigns.Count == 0, "existing profiles gain the status bar and an empty icon collection");
@@ -228,10 +241,21 @@ internal class CoreTests
                     InstallLanguage(sandbox);
                     apply("dark"); apply("system");
                     Require(!isDark(),"system mode follows the light Windows app preference");
+                    var visuals = appearance.Assembly.GetType("Lunaris.Visuals",true);
+                    var menu = (ContextMenu)visuals.GetMethod("Menu",InternalStatic).Invoke(null,null);
+                    var tip = (ToolTip)visuals.GetMethod("Tip",InternalStatic).Invoke(null,new object[]{"Dock"});
+                    menu.RaiseEvent(new RoutedEventArgs(ContextMenu.OpenedEvent));
+                    tip.RaiseEvent(new RoutedEventArgs(ToolTip.OpenedEvent));
                     simulated.SetValue("AppsUseLightTheme",0,RegistryValueKind.DWord);
                     var limit=System.Diagnostics.Stopwatch.StartNew();
                     while (!isDark() && limit.ElapsedMilliseconds<3000) { Thread.Sleep(100); apply("system"); }
                     Require(isDark(),"unchanged system mode tracks a live Windows app-theme switch");
+                    var panel = (Brush)appearance.GetProperty("Panel",InternalStatic).GetValue(null,null);
+                    var ink = (Brush)appearance.GetProperty("Text",InternalStatic).GetValue(null,null);
+                    Require(menu.Background == panel && menu.Resources[SystemColors.MenuTextBrushKey] == ink &&
+                        tip.Background == panel && tip.Foreground == ink, "already open context menu and tooltip adopt the new palette");
+                    menu.RaiseEvent(new RoutedEventArgs(ContextMenu.ClosedEvent));
+                    tip.RaiseEvent(new RoutedEventArgs(ToolTip.ClosedEvent));
                     apply("light");
                     Thread.Sleep(720);
                     apply("light");

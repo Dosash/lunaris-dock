@@ -39,6 +39,7 @@ namespace Lunaris
 
         [DataMember] public List<string> Pins = new List<string>();
         [DataMember] public List<IconDesign> IconDesigns = new List<IconDesign>();
+        [DataMember] public List<BrightnessPreset> BrightnessPresets = new List<BrightnessPreset>();
         [DataMember] public double Size = 48;
         [DataMember] public bool Magnify = true;
         [DataMember] public double DockSpacing = 4;
@@ -81,6 +82,7 @@ namespace Lunaris
             CustomAccent = DefaultCustomAccent;
             Monitor = "primary";
             Library = new LibrarySettings();
+            BrightnessPresets = new List<BrightnessPreset>();
         }
 
         internal void Normalize()
@@ -100,6 +102,7 @@ namespace Lunaris
             if (Library == null) Library = new LibrarySettings();
             Library.Normalize();
             IconDesigns = IconDesign.NormalizeList(IconDesigns);
+            BrightnessPresets = BrightnessPreset.NormalizeList(BrightnessPresets);
             var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             Pins = (Pins ?? new List<string>()).FindAll(id => !String.IsNullOrWhiteSpace(id) && unique.Add(id));
         }

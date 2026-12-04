@@ -147,9 +147,11 @@ namespace Lunaris
         internal static ToolTip Tip(string value)
         {
             var tip = new ToolTip { Content = value, FontFamily = UiFonts.Text, Padding = new Thickness(9,5,9,5) };
-            tip.Opened += delegate {
+            Action paint = delegate {
                 tip.Background = Appearance.Panel; tip.Foreground = Appearance.Text; tip.BorderBrush = Appearance.Border;
             };
+            tip.Opened += delegate { paint(); Appearance.PaletteChanged += paint; };
+            tip.Closed += delegate { Appearance.PaletteChanged -= paint; };
             return tip;
         }
 
@@ -163,7 +165,7 @@ namespace Lunaris
             var menu = new ContextMenu { FontFamily = UiFonts.Text, Padding = new Thickness(3), FontSize = 13 };
             menu.Resources.MergedDictionaries.Add(MenuStyles.Value);
             menu.Template = (ControlTemplate)MenuStyles.Value["ContextMenuFrame"];
-            menu.Opened += delegate {
+            Action paint = delegate {
                 bool hc = SystemParameters.HighContrast;
                 menu.Background = hc ? SystemColors.MenuBrush : Appearance.Panel;
                 menu.Foreground = hc ? SystemColors.MenuTextBrush : Appearance.Text;
@@ -176,6 +178,8 @@ namespace Lunaris
                 menu.Resources[SystemColors.GrayTextBrushKey] = hc ? SystemColors.GrayTextBrush : Appearance.Muted;
                 menu.Resources[SystemColors.ControlTextBrushKey] = menu.Foreground;
             };
+            menu.Opened += delegate { paint(); Appearance.PaletteChanged += paint; };
+            menu.Closed += delegate { Appearance.PaletteChanged -= paint; };
             return menu;
         }
 

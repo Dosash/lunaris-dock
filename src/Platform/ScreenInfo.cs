@@ -14,6 +14,7 @@ namespace Lunaris
         internal readonly Rect Bounds, WorkArea;
         internal readonly double Scale;
         internal IntPtr Handle;
+        internal string DeviceName;
 
         internal ScreenInfo(string id, string label, bool primary, Rect bounds, Rect workArea, double scale)
         {
@@ -86,6 +87,23 @@ namespace Lunaris
             return false;
         }
 
+        // A mirrored source has no unique physical screen for a brightness gesture.
+        // Recheck the device path as Windows can recycle HMONITOR after a hotplug.
+        internal bool HasSingleMonitor()
+        {
+            var info = new NativeMonitor { Size = Marshal.SizeOf(typeof(NativeMonitor)) };
+            if (Handle == IntPtr.Zero || !GetMonitorInfo(Handle, ref info)) return false;
+            bool matched = false;
+            for (uint index = 0; ; index++) {
+                var target = new DisplayDevice { Size = Marshal.SizeOf(typeof(DisplayDevice)) };
+                if (!EnumDisplayDevices(info.Device, index, ref target, 1)) break;
+                if ((target.Flags & 1) == 0) continue;
+                if (matched || !String.Equals(target.Id, Id, StringComparison.OrdinalIgnoreCase)) return false;
+                matched = true;
+            }
+            return matched;
+        }
+
         internal static ScreenInfo[] Read()
         {
             var list = new List<ScreenInfo>();
@@ -105,7 +123,8 @@ namespace Lunaris
                 int prefix = info.Device.LastIndexOf("DISPLAY", StringComparison.OrdinalIgnoreCase);
                 string number = prefix >= 0 ? info.Device.Substring(prefix + 7) : (list.Count + 1).ToString();
                 string label = Loc.Format("Display", number, bounds.Width, bounds.Height);
-                list.Add(new ScreenInfo(id, label, (info.Flags & 1) != 0, bounds, info.Work.ToRect(), scale) { Handle = monitor });
+                list.Add(new ScreenInfo(id, label, (info.Flags & 1) != 0, bounds, info.Work.ToRect(), scale) {
+                    Handle = monitor, DeviceName = info.Device });
                 return true;
             }, IntPtr.Zero);
             if (list.Count == 0)

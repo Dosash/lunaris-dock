@@ -55,7 +55,6 @@ namespace Lunaris
             }
             navigationLogo.Visibility = atRoot ? Visibility.Visible : Visibility.Collapsed;
             backButton.Visibility = atRoot ? Visibility.Collapsed : Visibility.Visible;
-            ((TextBlock)backButton.Content).Foreground = Appearance.Text;
         }
 
         private void Navigate(string destination, string selection)

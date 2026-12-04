@@ -55,7 +55,7 @@ namespace Lunaris
             if (popup != null && (palette != Appearance.Surface || glass != Appearance.Glass)) ApplyTheme();
         }
 
-        private bool Begin(Button button, string id, string titleKey)
+        private bool Begin(Button button, string id, string titleKey, ScreenInfo source = null)
         {
             bool toggle = anchor == button && popup != null;
             bool switching = active != null;
@@ -64,9 +64,12 @@ namespace Lunaris
             if (!switching) keyboard.Observe(new WindowInteropHelper(owner).Handle);
             active = this;
             anchor = button;
-            var point = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, anchor.ActualHeight / 2));
-            var screens = ScreenInfo.Read();
-            screen = screens.FirstOrDefault(s => s.Contains(point)) ?? screens[0];
+            screen = source;
+            if (screen == null) {
+                var point = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, anchor.ActualHeight / 2));
+                var screens = ScreenInfo.Read();
+                screen = screens.FirstOrDefault(s => s.Contains(point)) ?? screens[0];
+            }
             string title = Loc.Get(titleKey);
             popup = new Window { Owner = owner, Title = title, FontFamily = UiFonts.Text, FontSize = 14,
                 WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true,
@@ -105,10 +108,17 @@ namespace Lunaris
             ApplyTheme();
             window.SourceInitialized += delegate { Visuals.ToolWindow(window, false); };
             window.PreviewKeyDown += (s,e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
-            window.Deactivated += delegate { if (popup == window) Close(); };
+            window.Deactivated += delegate {
+                // Alt+F4 and UI Automation can deactivate the popup inside WPF's WM_CLOSE.
+                // Wait for that message to finish before dismissing a still-open, inactive menu.
+                window.Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate {
+                    if (popup == window && !window.IsActive) Close();
+                }));
+            };
             window.Closed += delegate {
-                if (popup == window) { popup = null; anchor = null; body = null; frame = null; heading = null; }
-                if (active == this && popup == null) active = null;
+                if (popup != window) return;
+                popup = null; anchor = null; body = null; frame = null; heading = null;
+                if (active == this) active = null;
             };
             return true;
         }
@@ -165,12 +175,7 @@ namespace Lunaris
 
         internal void Close()
         {
-            var window = popup;
-            if (window == null) return;
-            popup = null;
-            if (active == this) active = null;
-            window.Close();
-            body = null; frame = null; heading = null; anchor = null;
+            if (popup != null) popup.Close();
         }
 
         private static TextBlock Text(string value)
@@ -239,9 +244,9 @@ namespace Lunaris
             Show();
         }
 
-        internal void OpenNetwork(Button button)
+        internal void OpenNetwork(Button button, ScreenInfo source)
         {
-            if (!Begin(button, "Network", "StatusNetwork")) return;
+            if (!Begin(button, "Network", "StatusNetwork", source)) return;
             Message(Loc.Get("StatusLoading"));
             Show();
             if (popup != null) LoadNetworks(false, null);

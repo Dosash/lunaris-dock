@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feature guide · Lunaris Dock</title>
+  <link rel="stylesheet" href="features.css">
+</head>
+<body>
+  <a class="skip" href="#dock">Skip to the first section</a>
+  <header>
+    <div class="wrap">
+      <h1>Lunaris Dock</h1>
+      <p>An illustrated guide to the Dock and app launcher for Windows 11</p>
+      <nav class="languages" aria-label="Guide language">
+        <a lang="ru" hreflang="ru" href="features.html">Русский</a>
+        <a lang="en" hreflang="en" href="features.en.html" aria-current="page">English</a>
+        <a lang="de" hreflang="de" href="features.de.html">Deutsch</a>
+        <a lang="es" hreflang="es" href="features.es.html">Español</a>
+        <a lang="zh-CN" hreflang="zh-CN" href="features.zh-CN.html">简体中文</a>
+      </nav>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav id="contents" aria-labelledby="toc">
+      <h2 id="toc">Contents</h2>
+      <ul>
+        <li><a href="#dock">Pin apps and switch windows</a></li>
+        <li><a href="#start">Find and launch apps in Start</a></li>
+        <li><a href="#folders">Organize apps into folders</a></li>
+        <li><a href="#status">Control devices from the top status bar</a></li>
+        <li><a href="#icons">Design your own icons</a></li>
+        <li><a href="#appearance">Change the appearance</a></li>
+        <li><a href="#screens">Choose displays and Dock behavior</a></li>
+        <li><a href="#windows">Run Lunaris with Windows</a></li>
+      </ul>
+    </nav>
+    <main>
+      <section id="dock" tabindex="-1">
+        <h2>Pin apps and switch windows</h2>
+        <figure>
+          <img src="screenshots/dock.png" width="920" height="135" loading="lazy" alt="Dock with Start, pinned apps and a magnified Photos icon">
+          <figcaption>The first button opens Start. Vertical dividers separate groups of icons.</figcaption>
+        </figure>
+        <dl>
+          <dt>Add an item to the Dock</dt>
+          <dd>Drag an executable, app shortcut or folder from File Explorer into a gap on the Dock. You can drop several items at once. For an app or folder in Lunaris Start, right-click its tile and choose <strong>Pin to Dock</strong>.</dd>
+          <dt>Find an open window</dt>
+          <dd>Click an app icon. If the app has no windows open, the Dock launches it. If it has one window, that window comes to the front. If it has several, choose a window by its title. A dot under an icon marks a running app. A wider mark identifies the active app.</dd>
+          <dt>Open a pinned folder</dt>
+          <dd>Click a pinned folder from your drive to open it in File Explorer. A folder pinned from Lunaris Start opens its app grid inside Start.</dd>
+          <dt>Arrange icons</dt>
+          <dd>Drag a pinned icon, or right-click it and choose <strong>Move left</strong> or <strong>Move right</strong>. To mark off a group, right-click the Dock, choose <strong>Add separator</strong> and drag the line into place. Right-click a line to <strong>Remove separator</strong>, or a pinned item to <strong>Unpin from Dock</strong>.</dd>
+          <dt>Reach the other commands</dt>
+          <dd>When the row is too wide for the screen, the “•••” button reveals the remaining entries. Right-click a Dock icon for settings and Task Manager. An app’s menu also includes a separate launch command.</dd>
+        </dl>
+      </section>
+      <section id="start" tabindex="-1">
+        <h2>Find and launch apps in Start</h2>
+        <p>Click the first Dock button. Lunaris Start brings together apps and folders from the Windows Start menu. In normal mode, pressing <kbd>Win</kbd> on its own also opens Start.</p>
+        <figure>
+          <a href="screenshots/start.png"><img src="screenshots/start.png" width="778" height="658" loading="lazy" alt="Light Start menu showing search, category filters and a grid of apps and folders"></a>
+          <figcaption>Search covers both apps and folders. The category buttons narrow the list when the search field is empty.</figcaption>
+        </figure>
+        <dl>
+          <dt>Find an app</dt>
+          <dd>Type part of its name and click a result. With the search field empty, choose <strong>All</strong>, <strong>Pinned</strong>, <strong>Open</strong>, <strong>Utilities</strong> or <strong>Media</strong>. Choose <strong>Actions → Refresh apps</strong> if a newly installed app is missing.</dd>
+          <dt>Navigate with the keyboard</dt>
+          <dd>Press <kbd>Ctrl</kbd> + <kbd>F</kbd> to focus search, use the arrows to select a tile, and press <kbd>Enter</kbd> to open it. <kbd>Esc</kbd> closes Start. Turn pages with the mouse wheel, page buttons, <kbd>Page Up</kbd> or <kbd>Page Down</kbd>. <kbd>Ctrl</kbd> + <kbd>Home</kbd> and <kbd>Ctrl</kbd> + <kbd>End</kbd> jump to the first and last results. <kbd>Shift</kbd> + <kbd>F10</kbd> opens the selected tile’s menu.</dd>
+          <dt>Find a file or open Windows tools</dt>
+          <dd>Type a query and choose <strong>Actions → Find files in File Explorer</strong> to continue the search in your user folder. The same menu opens File Explorer, Windows Settings and the system <strong>Power and sign out…</strong> dialog. Choose <strong>Dock settings…</strong> or press <kbd>Ctrl</kbd> + <kbd>,</kbd> for Lunaris settings.</dd>
+        </dl>
+      </section>
+      <section id="folders" tabindex="-1">
+        <h2>Organize apps into folders</h2>
+        <dl>
+          <dt>Create a personal folder</dt>
+          <dd>In Start, choose <strong>Actions → New folder…</strong> or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd>. Enter a name and click <strong>Create</strong>. Open the parent folder first if you want to create a folder inside it.</dd>
+          <dt>Add and arrange apps</dt>
+          <dd>Right-click a folder, choose <strong>Add apps…</strong>, find your apps and confirm the selection. Drag a tile onto the center of a folder or choose <strong>Move to folder…</strong>. The <strong>Actions</strong> menu offers alphabetical and manual order. To rearrange tiles, drag between neighbors, use <strong>Move earlier</strong> or <strong>Move later</strong>, or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> with the left or right arrow.</dd>
+          <dt>Go back, rename or remove a folder</dt>
+          <dd>Click a folder to open it. The back button and <kbd>Alt</kbd> + <kbd>←</kbd> move up one level. <strong>All</strong> returns to the root. Rename a personal folder from its menu or press <kbd>F2</kbd>. <strong>Remove folder and return its contents</strong> moves its items up one level.</dd>
+        </dl>
+      </section>
+      <section id="status" tabindex="-1">
+        <h2>Control devices from the top status bar</h2>
+        <p>Turn on <strong>Settings… → Desktop → Show the top status bar</strong>. The bar appears on the displays you selected for the Dock.</p>
+        <h3>Sound, connectivity and displays</h3>
+        <dl>
+          <dt>Switch speakers or microphones</dt>
+          <dd>Click the speaker. Choose a default device under <strong>Output</strong> or <strong>Input</strong>. Each section’s level slider and mute control apply to its selected device.</dd>
+          <dt>Connect to a network</dt>
+          <dd>Click the network icon to see Ethernet status and nearby Wi-Fi networks. Select a network, enter a password if prompted and click <strong>Connect</strong>. Choose <strong>Disconnect</strong> for the current network. <strong>Scan for networks</strong> refreshes the list. Windows may require location permission to show nearby networks.</dd>
+          <dt>Control wireless radios</dt>
+          <dd>Use the same menu to switch Wi-Fi, Bluetooth or airplane mode. Availability depends on your adapters and Windows permissions. <strong>All Windows quick settings</strong> opens the system panel.</dd>
+          <dt>See connected monitors and adjust brightness</dt>
+          <dd>Click the separate <strong>Monitors</strong> icon in the top bar and find your display. Each supported screen shows its hardware brightness as a percentage and a slider. Drag it to adjust that screen’s backlight. Other displays show their availability status.</dd>
+          <dd>Brightness adjustment has been verified on an external HDMI monitor using DDC/CI. External displays need DDC/CI support over the current connection. Built-in displays need a Windows driver that supports brightness control. The laptop scenario still awaits a hardware test.</dd>
+          <dt>Save brightness levels together</dt>
+          <dd>Open <strong>Presets</strong> in the monitors menu and choose <strong>Create preset</strong>. Enter a name, select the displays to include, choose a percentage for each and click <strong>Save</strong>. Brightness changes when you apply the preset from the list. The menu reports any disconnected displays or displays without brightness control that it skipped. You can edit or delete a saved preset.</dd>
+        </dl>
+        <div class="pair">
+          <figure>
+            <a href="screenshots/sound.png"><img src="screenshots/sound.png" width="462" height="483" loading="lazy" alt="Sound menu with an output selector and a separate microphone slider"></a>
+            <figcaption>Output volume and microphone level have separate controls.</figcaption>
+          </figure>
+          <figure>
+            <a href="screenshots/network.png"><img src="screenshots/network.png" width="491" height="462" loading="lazy" alt="Network menu with wireless switches and a list of Wi-Fi networks"></a>
+            <figcaption>The Wi-Fi list lets you choose a network and check its connection.</figcaption>
+          </figure>
+        </div>
+        <h3>Input languages, notifications and the tray</h3>
+        <dl>
+          <dt>Keep typing in another language</dt>
+          <dd>Click the input language indicator and choose a keyboard layout. A check mark identifies the active app’s current layout.</dd>
+          <dt>Open notifications and check the battery</dt>
+          <dd>Click the bell or the clock for Windows notifications and the calendar. Computers with a battery show the charge percentage on the bar. The fill uses a neutral theme color. Below 20%, the digits use a warning color when contrast allows. Click the battery to open Windows quick settings.</dd>
+          <dt>Access a background app</dt>
+          <dd>Click the tray arrow. Left-click an icon to perform its app’s action, or right-click for the app’s menu. Use the wheel to scroll a long row. Click the arrow again to collapse it.</dd>
+          <dt>Choose and reorder bar items</dt>
+          <dd>Right-click the bar and choose <strong>Customize status bar</strong>. Hold the left mouse button and drag an icon along the row. Neighboring icons move aside, and a highlight marks the insertion point. Release there to save the order, or press <kbd>Esc</kbd> during the drag to cancel. A single click in this mode hides or restores an item. Click <strong>Done</strong> when you finish.</dd>
+        </dl>
+        <figure class="menu-language">
+          <a href="screenshots/language.png"><img src="screenshots/language.png" width="484" height="212" loading="lazy" alt="Input language menu with English and Russian keyboard layouts"></a>
+          <figcaption>Choose the keyboard layout for typing directly from the bar.</figcaption>
+        </figure>
+        <figure>
+          <a href="screenshots/battery.png"><img src="screenshots/battery.png" width="1208" height="296" loading="lazy" alt="An earlier version of the top bar with colored battery fills and percentages"></a>
+          <figcaption>This earlier screenshot shows where the battery and percentage appear. The current version uses a neutral fill.</figcaption>
+        </figure>
+      </section>
+      <section id="icons" tabindex="-1">
+        <h2>Design your own icons</h2>
+        <p>Right-click an app, a folder or the Start button and choose <strong>Change icon…</strong>. The editor shows a large preview and a second preview at Dock size.</p>
+        <figure>
+          <a href="screenshots/editor.png"><img src="screenshots/editor.png" width="710" height="608" loading="lazy" alt="Start button icon editor with controls for the base shape, colors, symbol and placement"></a>
+          <figcaption>The rocket symbol sits on a purple tile base.</figcaption>
+        </figure>
+        <dl>
+          <dt>Create and apply a design</dt>
+          <dd>Choose a folder, tile or transparent base. Set the colors and add a library symbol, text or a PNG/ICO image. Adjust its size and position, then click <strong>Save</strong> to update the icon in Lunaris. Click <strong>Restore original</strong> in the editor and save to bring back the original artwork.</dd>
+          <dt>Edit several icons in succession</dt>
+          <dd>Turn on <strong>Edit icons with left click</strong> in the Dock menu or Start’s <strong>Actions</strong> menu. Clicking a tile now opens the editor. Choose <strong>Finish editing icons</strong> to resume launching apps with a click.</dd>
+        </dl>
+      </section>
+      <section id="appearance" tabindex="-1">
+        <h2>Change the appearance</h2>
+        <p>Right-click the Dock and choose <strong>Settings…</strong>. At the top of <strong>Appearance</strong>, hover over an icon in the sample Dock or switch its backdrop to see the effect.</p>
+        <dl>
+          <dt>Follow the Windows theme</dt>
+          <dd>Under <strong>Appearance</strong>, choose <strong>System</strong>. Lunaris uses the current Windows app mode. Switch it under <strong>Windows Settings → Personalization → Colors</strong> to update the background and text of the Dock, top bar, its open menu, Start and settings. You can keep the windows open.</dd>
+          <dt>Choose colors and a material</dt>
+          <dd>Choose <strong>Light</strong> or <strong>Dark</strong> to keep the same palette when the Windows app mode changes. With <strong>Custom</strong>, set the background, text and accent using a color swatch or a <code>#RRGGBB</code> value. <strong>Liquid Glass</strong> adds translucency and highlights. Glass requires Windows transparency effects and standard contrast. In high contrast, Lunaris uses system colors.</dd>
+          <dt>Adjust size and spacing</dt>
+          <dd>Try <strong>Compact</strong>, <strong>Matte</strong> and <strong>Lunar glass</strong>. Under <strong>Dock</strong>, adjust icon size and spacing, Dock opacity and hover scale. You can switch hover magnification off separately.</dd>
+          <dt>Save your style</dt>
+          <dd>Click <strong>Save my style</strong>. After experimenting, <strong>My style</strong> restores your saved combination. <strong>Reset appearance</strong> restores the defaults. <strong>Restore my look</strong> returns to the appearance you had when you opened this window.</dd>
+          <dt>Change the interface language</dt>
+          <dd>Under <strong>Appearance → Language</strong>, select English, Russian, German, Spanish or Simplified Chinese. The interface labels update immediately.</dd>
+        </dl>
+        <figure class="settings">
+          <a href="screenshots/settings.png"><img src="screenshots/settings.png" width="576" height="1079" loading="lazy" alt="Dock settings showing custom colors, Dock controls and desktop options"></a>
+          <figcaption>The Custom theme reveals separate fields for the background, text and accent.</figcaption>
+        </figure>
+      </section>
+      <section id="screens" tabindex="-1">
+        <h2>Choose displays and Dock behavior</h2>
+        <dl>
+          <dt>Show the Dock on a second monitor</dt>
+          <dd>With several displays connected, open <strong>Settings… → Dock → Show on display</strong>. Choose the primary display, a particular display by number and resolution, or all displays. The status bar follows this choice. Click Start on the Dock of the screen where you want the menu to open.</dd>
+          <dt>Make room for a window</dt>
+          <dd>Under <strong>Dock</strong>, enable <strong>Hide the Dock in maximized windows</strong>. Maximize a window on a display, then move the pointer to its bottom edge to reveal the Dock. In a full-screen game, the bars and Start stay hidden until you leave full screen.</dd>
+        </dl>
+      </section>
+      <section id="windows" tabindex="-1">
+        <h2>Run Lunaris with Windows</h2>
+        <dl>
+          <dt>Try the Dock on your desktop</dt>
+          <dd>For normal use, install Lunaris Dock and open its shortcut. For preview mode, extract the entire portable ZIP and open <strong lang="ru">Тестовый запуск.cmd</strong>, or run the EXE with <code>--preview</code>. The Windows taskbar and <kbd>Win</kbd> key continue to work as usual. To quit, choose <strong>Quit Dock</strong> in the first button’s menu.</dd>
+          <dt>Choose your taskbar and Start menu</dt>
+          <dd>In normal mode, open <strong>Settings… → Desktop</strong>. Turn on <strong>Replace the Windows taskbar</strong> to hide the Windows bar while the Dock is running. It returns when you quit. Turn on <strong>Use Dock Start instead of Windows Start</strong> to open Lunaris with the Windows Start button. The two options can be changed independently.</dd>
+          <dt>Start at sign-in or move a profile</dt>
+          <dd>Enable <strong>Launch at Windows sign-in</strong> under <strong>Desktop</strong> to start the Dock at your next sign-in. The portable version stores the normal profile in <code>Data\Profile</code> and the preview profile in <code>Data\Preview</code>. Copy the whole extracted folder to carry your pins, folders, artwork and settings to another computer.</dd>
+          <dt>Check the installed version</dt>
+          <dd>Scroll down to <strong>About Lunaris Dock</strong> in settings to see the installed version and links to the project and developer support. When an online update check finds a newer release, its link appears here and a badge appears on Start. You can turn the badge off in the same section.</dd>
+          <dt>Control Start from a shortcut or command line</dt>
+          <dd>While the Dock is running, run the same <code>LunarisDock.exe --toggle</code> to open or close Start, or <code>LunarisDock.exe --exit</code> to quit. Add <code>--preview</code> to target the preview profile.</dd>
+        </dl>
+      </section>
+      <footer><a href="#contents">Back to contents</a></footer>
+    </main>
+  </div>
+</body>
+</html>

@@ -298,6 +298,16 @@ internal static partial class PreviewTests
                 throw new Exception("Airplane display disagrees with Windows SystemRadioState.");
             Console.WriteLine("PASS airplane mode visible ("+state+")");
             if(exercise) ExerciseRadioMenu(menu);
+            var popup = new IntPtr(menu.Current.NativeWindowHandle);
+            if (popup == IntPtr.Zero) popup = WindowFromPoint(Center(menu,.5));
+            if (popup == IntPtr.Zero || Owner(popup) != dock.Id || popup == new IntPtr(bar.Current.NativeWindowHandle))
+                throw new Exception("Could not identify the preview network popup HWND.");
+            var root = AE.FromHandle(popup);
+            if (root.Current.AutomationId != "StatusMenu.Network" && Control(root,"StatusMenu.Network") == null)
+                throw new Exception("The target HWND does not contain the network menu.");
+            if (!PostMessage(popup,0x0010,IntPtr.Zero,IntPtr.Zero)) throw new Exception("WM_CLOSE failed for the network popup.");
+            Until(()=>!dock.HasExited && StatusMenu("Network")==null,
+                "closing the network popup through Windows leaves the preview running");
         } finally { EscapeMenu("Network"); }
     }
     static void DevicePreview(bool exerciseAudio,bool exerciseRadios)

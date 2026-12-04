@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -13,7 +14,7 @@ namespace Lunaris
     internal sealed partial class StatusBarWindow
     {
         // Stored left to right, independent of the translated labels.
-        private static readonly string[] DefaultOrder = { "Tray", "Language", "Network", "Sound", "Battery", "Notifications", "Clock" };
+        private static readonly string[] DefaultOrder = { "Tray", "Language", "Network", "Monitors", "Sound", "Battery", "Notifications", "Clock" };
         private readonly Dictionary<string,Button> widgets = new Dictionary<string,Button>();
         private readonly Button editDone = Visuals.Button("StatusBar.Done", Loc.Get("StatusDone"));
         private readonly TextBlock editHelp = new TextBlock { Margin = new Thickness(8,0,8,0), VerticalAlignment = VerticalAlignment.Center,
@@ -22,7 +23,14 @@ namespace Lunaris
         private string[] layout;
         private bool editingLayout;
         private Point dragStart;
-        private Button armed, dragTarget;
+        private double grabOffset;
+        private bool dragging;
+        private int insertionIndex;
+        private Button armed;
+        private readonly Border insertionSlot = new Border { IsHitTestVisible = false, Visibility = Visibility.Collapsed,
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0,2,0,2),
+            CornerRadius = new CornerRadius(DesignTokens.RadiusControl), BorderThickness = new Thickness(1.5),
+            RenderTransform = new TranslateTransform() };
         private IntPtr editReturnWindow;
 
         private static string ItemId(Button button) { return AutomationProperties.GetAutomationId(button).Substring("StatusBar.".Length); }
@@ -35,6 +43,11 @@ namespace Lunaris
 
         private void ConfigureLayout()
         {
+            var layers = new Grid { ClipToBounds = true };
+            layers.Children.Add(insertionSlot);
+            layers.Children.Add(row);
+            frame.Child = layers;
+            IsVisibleChanged += delegate { if (!IsVisible) EndGesture(); };
             editDone.Click += delegate { SetEditing(false); };
             editDone.Visibility = editHelp.Visibility = Visibility.Collapsed;
             DockPanel.SetDock(editDone,Dock.Left);
@@ -54,7 +67,11 @@ namespace Lunaris
             frame.ContextMenu = LayoutMenu(null);
             PreviewKeyDown += (s,e) => {
                 if (!editingLayout) return;
-                if (e.Key == Key.Escape) { SetEditing(false); e.Handled = true; return; }
+                if (e.Key == Key.Escape) {
+                    if (armed != null) EndGesture(); else SetEditing(false);
+                    e.Handled = true; return;
+                }
+                if (armed != null) return;
                 var focused = Keyboard.FocusedElement as Button;
                 if (focused == null || !actions.Contains(focused) || Keyboard.Modifiers != ModifierKeys.Control ||
                     (e.Key != Key.Left && e.Key != Key.Right)) return;
@@ -69,6 +86,7 @@ namespace Lunaris
         {
             var menu = Visuals.Menu();
             menu.Opened += delegate {
+                EndGesture();
                 menus.Close();
                 menu.Items.Clear();
                 if (editingLayout && target != null) {
@@ -90,7 +108,7 @@ namespace Lunaris
         {
             editingLayout = edit;
             if (edit) { editReturnWindow = WindowList.GetForegroundWindow(); SetExpanded(false); menus.Close(); }
-            if (armed != null) { armed.ReleaseMouseCapture(); armed = null; }
+            EndGesture();
             editDone.Visibility = editHelp.Visibility = edit ? Visibility.Visible : Visibility.Collapsed;
             foreach (var button in actions) PaintItem(button);
             if (edit) { Activate(); editDone.Focus(); }
@@ -100,40 +118,113 @@ namespace Lunaris
 
         private void WireDrag(Button button)
         {
+            button.RenderTransform = new TranslateTransform();
             button.PreviewMouseLeftButtonDown += (s,e) => {
                 if (!editingLayout) return;
-                dragStart = e.GetPosition(row); armed = button;
-                button.CaptureMouse(); e.Handled = true;
+                EndGesture();
+                button.Focus();
+                dragStart = e.GetPosition(row);
+                grabOffset = e.GetPosition(button).X;
+                if (button.CaptureMouse()) armed = button;
+                e.Handled = true;
             };
             button.PreviewMouseLeftButtonUp += (s,e) => {
                 if (armed != button) return;
-                armed = null; button.ReleaseMouseCapture(); e.Handled = true;
-                if (Math.Abs(e.GetPosition(row).X-dragStart.X) < SystemParameters.MinimumHorizontalDragDistance) {
-                    if (new Rect(button.RenderSize).Contains(e.GetPosition(button))) ToggleItem(button);
-                    return;
-                }
-                var target = actions.FirstOrDefault(candidate => new Rect(candidate.RenderSize).Contains(e.GetPosition(candidate)));
-                if (target != null) MoveItem(ItemId(button),ItemId(target));
+                TrackGesture(e.GetPosition(row));
+                bool toggle = !dragging && new Rect(button.RenderSize).Contains(e.GetPosition(button));
+                int drop = dragging ? insertionIndex : -1;
+                EndGesture();
+                e.Handled = true;
+                if (toggle) ToggleItem(button);
+                else if (drop >= 0) MoveToIndex(ItemId(button),drop);
             };
             button.PreviewMouseMove += (s,e) => {
-                if (armed != button || Math.Abs(e.GetPosition(row).X-dragStart.X) < SystemParameters.MinimumHorizontalDragDistance) return;
-                var next = actions.FirstOrDefault(item => item != button && new Rect(item.RenderSize).Contains(e.GetPosition(item)));
-                if (dragTarget == next) return;
-                if (dragTarget != null) dragTarget.Background = Brushes.Transparent;
-                dragTarget = next;
-                if (next != null) next.Background = Appearance.Selection;
+                if (armed != button) return;
+                TrackGesture(e.GetPosition(row)); e.Handled = true;
             };
-            button.LostMouseCapture += delegate {
-                if (armed == button) armed = null;
-                if (dragTarget != null) { dragTarget.Background = Brushes.Transparent; dragTarget = null; }
-            };
+            button.LostMouseCapture += delegate { if (armed == button) EndGesture(); };
+        }
+
+        private void TrackGesture(Point pointer)
+        {
+            if (!dragging) {
+                if (Math.Abs(pointer.X - dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+                    Math.Abs(pointer.Y - dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                dragging = true;
+                Panel.SetZIndex(armed, 1);
+                ToolTipService.SetIsEnabled(armed, false);
+                armed.SetResourceReference(Control.BackgroundProperty, "StatusSelection");
+                editHelp.Visibility = Visibility.Hidden;
+            }
+            double width = armed.ActualWidth;
+            double wanted = pointer.X - grabOffset;
+            double left = Math.Max(0, Math.Min(wanted, row.ActualWidth - width));
+            Shift(armed, left - LayoutInformation.GetLayoutSlot(armed).Left, false);
+
+            // Use resting layout slots, never an animated button's current bounds:
+            // reversing a drag mid-animation must produce the same insertion point.
+            int original = Array.IndexOf(layout, ItemId(armed));
+            double slotLeft = LayoutInformation.GetLayoutSlot(widgets[layout[0]]).Left;
+            int slot = 0;
+            foreach (var id in layout) {
+                var other = widgets[id];
+                if (other == armed) continue;
+                if (wanted < slotLeft + other.ActualWidth / 2) break;
+                slotLeft += other.ActualWidth;
+                slot++;
+            }
+            bool inside = new Rect(row.RenderSize).Contains(pointer);
+            insertionIndex = inside ? slot : -1;
+            insertionSlot.Visibility = inside ? Visibility.Visible : Visibility.Collapsed;
+            insertionSlot.Width = width;
+            ((TranslateTransform)insertionSlot.RenderTransform).X = slotLeft;
+            for (int i = 0; i < layout.Length; i++) {
+                var other = widgets[layout[i]];
+                if (other == armed) continue;
+                double offset = 0;
+                if (inside && i > original && i <= slot) offset = -width;
+                else if (inside && i >= slot && i < original) offset = width;
+                Shift(other, offset, Appearance.Motion);
+            }
+        }
+
+        private static void Shift(Button button, double offset, bool animate)
+        {
+            var shift = (TranslateTransform)button.RenderTransform;
+            if (animate && (double)shift.GetAnimationBaseValue(TranslateTransform.XProperty) == offset) return;
+            double from = shift.X;
+            shift.BeginAnimation(TranslateTransform.XProperty, null);
+            shift.X = offset;
+            if (animate && from != offset)
+                shift.BeginAnimation(TranslateTransform.XProperty, StatusMenuChrome.Motion(from, offset, DesignTokens.MotionShort));
+        }
+
+        private void EndGesture()
+        {
+            if (armed == null) return;
+            var button = armed;
+            armed = null;
+            if (button.IsMouseCaptured) button.ReleaseMouseCapture();
+            if (!dragging) return;
+            dragging = false;
+            insertionSlot.Visibility = Visibility.Collapsed;
+            Panel.SetZIndex(button, 0);
+            ToolTipService.SetIsEnabled(button, true);
+            if (button.IsMouseOver) button.SetResourceReference(Control.BackgroundProperty, "StatusSelection");
+            else button.Background = Brushes.Transparent;
+            editHelp.Visibility = editingLayout ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var item in actions) Shift(item, 0, false);
         }
 
         private void MoveItem(string id, string target)
         {
-            if (id == target) return;
+            MoveToIndex(id, Array.IndexOf(layout,target));
+        }
+
+        private void MoveToIndex(string id, int index)
+        {
+            if (index < 0 || index >= layout.Length || layout[index] == id) return;
             var next = layout.ToList();
-            int index = next.IndexOf(target);
             next.Remove(id);
             next.Insert(index,id);
             ui.Settings.StatusBarOrder = next;
@@ -165,6 +256,7 @@ namespace Lunaris
         private void RefreshLayout()
         {
             if (layout != null && appliedOrder == ui.Settings.StatusBarOrder && appliedHidden == ui.Settings.HiddenStatusItems) return;
+            EndGesture();
             appliedOrder = ui.Settings.StatusBarOrder;
             appliedHidden = ui.Settings.HiddenStatusItems;
             layout = NormalizeOrder(appliedOrder);

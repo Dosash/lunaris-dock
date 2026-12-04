@@ -21,7 +21,7 @@ namespace Lunaris
         private readonly ScrollViewer scroller;
         private readonly TextBlock trayMessage = new TextBlock { FontSize = 12, MaxWidth = 210, Margin = new Thickness(6,0,6,0),
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        private readonly Button clock, notifications, network, sound, battery, tray, inputLanguage;
+        private readonly Button clock, notifications, network, monitors, sound, battery, tray, inputLanguage;
         private readonly BatteryIndicator batteryIndicator = new BatteryIndicator();
         private readonly StatusMenus menus;
         private readonly SteamTrayMenu steamMenu = new SteamTrayMenu();
@@ -58,7 +58,8 @@ namespace Lunaris
             battery = ActionButton("Battery","StatusBattery","",52,delegate { OpenSystem('A'); });
             battery.Content = batteryIndicator;
             sound = ActionButton("Sound","StatusSound","\uE767",29,delegate { menus.OpenSound(sound); });
-            network = ActionButton("Network","StatusNetwork","\uE701",29,delegate { menus.OpenNetwork(network); });
+            network = ActionButton("Network","StatusNetwork","\uE701",29,delegate { menus.OpenNetwork(network, this.screen); });
+            monitors = ActionButton("Monitors","StatusMonitors","\uE7F4",29,delegate { menus.OpenMonitors(monitors, this.screen, ui); });
             inputLanguage = ActionButton("Language","StatusLanguage","",Double.NaN,delegate { menus.OpenLanguage(inputLanguage); });
             inputLanguage.Padding = new Thickness(5,0,5,0); inputLanguage.MinWidth = 38;
             ((TextBlock)inputLanguage.Content).FontFamily = UiFonts.Text;
@@ -69,7 +70,7 @@ namespace Lunaris
                 VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false,
                 HorizontalContentAlignment = HorizontalAlignment.Right, Visibility = Visibility.Collapsed };
             scroller.PreviewMouseWheel += (s,e) => { scroller.ScrollToHorizontalOffset(scroller.HorizontalOffset-e.Delta/3.0); e.Handled=true; };
-            frame.Child = row; Content = frame;
+            Content = frame;
             ConfigureLayout();
             Closing += delegate {
                 closed = true; steamMenu.Cancel(); UpdateTrayHost(); menus.Close();
@@ -85,7 +86,7 @@ namespace Lunaris
             button.Content = new TextBlock { Text = symbol, FontFamily = Symbols, FontSize = 15,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             button.Click += delegate { if (editingLayout) ToggleItem(button); else action(); };
-            button.MouseEnter += delegate { button.Background = Appearance.Selection; };
+            button.MouseEnter += delegate { button.SetResourceReference(Control.BackgroundProperty, "StatusSelection"); };
             button.MouseLeave += delegate { button.Background = Brushes.Transparent; };
             actions.Add(button);
             return button;
@@ -93,6 +94,7 @@ namespace Lunaris
 
         internal void Update(ScreenInfo next, bool fullscreen)
         {
+            if (armed != null && !screen.SameLayout(next)) EndGesture();
             screen = next;
             if (position == null) position = new StatusBarPosition(this,screen,ui.Platform.Preview);
             else position.Update(screen);
@@ -116,6 +118,9 @@ namespace Lunaris
             palette = Appearance.Surface; glass = Appearance.Glass; language = Loc.Language;
             frame.Background = glass == null ? palette : glass.Pane;
             frame.BorderBrush = glass == null ? Appearance.Border : glass.Rim;
+            Resources["StatusSelection"] = Appearance.Selection;
+            insertionSlot.Background = Appearance.Selection;
+            insertionSlot.BorderBrush = Appearance.Accent;
             Title = Loc.Get("ShowStatusBar"); AutomationProperties.SetName(this,Title);
             Foreground = Appearance.Text;
             editDone.Foreground = Appearance.Text;
