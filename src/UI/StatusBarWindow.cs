@@ -216,10 +216,12 @@ namespace Lunaris
             readingTray = true;
             try {
                 int pixels = (int)Math.Round(TrayIconSize * screen.Scale);
-                var items = await Task.Run(() => NotificationArea.Read(pixels));
-                if (expanded && !closed) Populate(items);
-            } catch (System.ComponentModel.Win32Exception) {
-                if (expanded && !closed) TrayMessage("StatusTrayUnavailable");
+                var windows = await Task.Run(() => ui.Platform.GetStatusApps());
+                bool unavailable = false;
+                NotificationArea.Item[] items;
+                try { items = await Task.Run(() => NotificationArea.Read(pixels)); }
+                catch (System.ComponentModel.Win32Exception) { unavailable = true; items = new NotificationArea.Item[0]; }
+                if (expanded && !closed) Populate(items, windows, unavailable);
             } finally { readingTray = false; }
         }
 
@@ -246,41 +248,59 @@ namespace Lunaris
             }
         }
 
-        private Button CreateTrayButton(NotificationArea.Item item)
+        private Button CreateTrayButton(string name)
         {
-            var b = Visuals.Button("StatusBar.TrayItem",item.Name);
+            var b = Visuals.Button("StatusBar.TrayItem",name);
             b.Width = 29; b.Focusable = false; b.Foreground = Appearance.Text;
             b.Content = new Image { Width = TrayIconSize, Height = TrayIconSize, Stretch = Stretch.Uniform,
                 SnapsToDevicePixels = true, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
             RenderOptions.SetBitmapScalingMode((Image)b.Content, BitmapScalingMode.HighQuality);
-            b.Click += delegate { InvokeItem(b,false); };
-            b.PreviewMouseRightButtonUp += (s,e) => { e.Handled = true; InvokeItem(b,true); };
+            b.Click += delegate {
+                var window = b.Tag as WindowEntry;
+                if (window == null) InvokeItem(b,false);
+                else if (window.Handle != IntPtr.Zero) ui.Activate(window,screen);
+                else ui.Launch(window.App,screen);
+            };
+            b.PreviewMouseRightButtonUp += (s,e) => {
+                if (b.Tag is NotificationArea.Item) { e.Handled = true; InvokeItem(b,true); }
+            };
             b.MouseEnter += delegate { b.Background = Appearance.Selection; };
             b.MouseLeave += delegate { b.Background = Brushes.Transparent; };
             return b;
         }
 
-        private void Populate(NotificationArea.Item[] items)
+        private void Populate(NotificationArea.Item[] items, List<WindowEntry> windows, bool unavailable)
         {
+            var trayProcesses = new HashSet<uint>(items.Select(i => i.ProcessId));
+            var appWindows = windows.GroupBy(w => w.AppId, StringComparer.OrdinalIgnoreCase)
+                .Where(g => !g.Any(w => trayProcesses.Contains(w.ProcessId)))
+                .Select(g => g.FirstOrDefault(w => w.Handle != IntPtr.Zero) ?? g.First()).ToList();
             var keys = new HashSet<string>(items.Select(i => i.Key));
+            foreach (var window in appWindows) keys.Add("app:" + window.AppId);
             foreach (string key in trayButtons.Keys.Where(k => !keys.Contains(k)).ToArray()) {
                 apps.Children.Remove(trayButtons[key]);
                 trayButtons.Remove(key);
             }
-            if (items.Length == 0) { TrayMessage("StatusTrayEmpty"); return; }
+            if (keys.Count == 0) { TrayMessage(unavailable ? "StatusTrayUnavailable" : "StatusTrayEmpty"); return; }
             apps.Children.Remove(trayMessage);
-            for (int i = 0; i < items.Length; ++i) {
-                var item = items[i];
-                Button b;
-                if (!trayButtons.TryGetValue(item.Key, out b)) trayButtons.Add(item.Key, b = CreateTrayButton(item));
-                b.Tag = item;
-                SetHint(b,item.Name);
-                ((Image)b.Content).Source = item.Icon;
-                int oldIndex = apps.Children.IndexOf(b);
-                if (oldIndex == i) continue;
-                if (oldIndex >= 0) apps.Children.RemoveAt(oldIndex);
-                apps.Children.Insert(i,b);
-            }
+            int index = 0;
+            foreach (var item in items) PlaceButton(item.Key, item.Name, item.Icon, item, index++);
+            foreach (var window in appWindows)
+                PlaceButton("app:" + window.AppId, window.App.Name, window.App.Icon, window, index++);
+            if (unavailable) TrayMessage("StatusTrayUnavailable");
+        }
+
+        private void PlaceButton(string key, string name, ImageSource image, object item, int index)
+        {
+            Button b;
+            if (!trayButtons.TryGetValue(key, out b)) trayButtons.Add(key, b = CreateTrayButton(name));
+            b.Tag = item;
+            SetHint(b,name);
+            ((Image)b.Content).Source = image;
+            int oldIndex = apps.Children.IndexOf(b);
+            if (oldIndex == index) return;
+            if (oldIndex >= 0) apps.Children.RemoveAt(oldIndex);
+            apps.Children.Insert(index,b);
         }
     }
 }

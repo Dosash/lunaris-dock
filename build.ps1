@@ -4,7 +4,7 @@ param(
     [switch]$PortableOnly,
     [switch]$InstallerOnly,
     [string]$Iscc,
-    [string]$PackageVersion = '1.3.1.14'
+    [string]$PackageVersion = '1.3.1.15'
 )
 
 $ErrorActionPreference = 'Stop'

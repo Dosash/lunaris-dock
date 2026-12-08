@@ -26,6 +26,7 @@ namespace Lunaris
     {
         public string AppId, Title;
         internal string ProcessPath;
+        internal uint ProcessId;
         public IntPtr Handle;
         public AppEntry App;
     }

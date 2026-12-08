@@ -132,6 +132,12 @@ namespace Lunaris
             lock (gate) {
                 RegisteredIcon icon;
                 icons.TryGetValue(key, out icon);
+                // GUID-based clients may omit hWnd on subsequent state/icon updates.
+                // Keep the original callback window and verify it is still alive.
+                if (owner == IntPtr.Zero && guid != Guid.Empty && icon != null && command == 1) {
+                    owner = icon.Owner;
+                    if (GetWindowThreadProcessId(owner, out ownerPid) == 0 || ownerPid != icon.Process) return false;
+                }
                 if (command == 2) return icons.Remove(key);
                 // A client asks its notification area to take focus after dismissing
                 // its menu. Our strip is already open and never activates Explorer.

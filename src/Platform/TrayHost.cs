@@ -65,6 +65,7 @@ namespace Lunaris
         {
             if (window == IntPtr.Zero) { Open(); return; }
             var current = TaskbarGuard.ShellTaskbar();
+            SyncTaskband(current);
             if (current != IntPtr.Zero) {
                 if (FindWindow(ClassName, null) != window) Promote();
                 if (current != lastExplorer) RequestExistingIcons(null);
@@ -95,6 +96,7 @@ namespace Lunaris
                 return;
             }
             lastExplorer = explorer;
+            SyncTaskband(explorer);
             Promote();
             if (FindWindow(ClassName, null) != window) {
                 DestroyWindow(window); window = IntPtr.Zero;
@@ -110,6 +112,16 @@ namespace Lunaris
         {
             // Z order selects the recipient. No show/activation flags are used.
             SetWindowPos(window, new IntPtr(-1), 0, 0, 0, 0, 0x0213);
+        }
+
+        private void SyncTaskband(IntPtr explorer)
+        {
+            // ITaskbarList::HrInit looks up Explorer's task band on the first
+            // Shell_TrayWnd. WinUI uses it for AppWindow.IsShownInSwitchers.
+            IntPtr band = explorer == IntPtr.Zero ? IntPtr.Zero : GetProp(explorer, "TaskbandHWND");
+            if (band == GetProp(window, "TaskbandHWND")) return;
+            if (band == IntPtr.Zero) RemoveProp(window, "TaskbandHWND");
+            else SetProp(window, "TaskbandHWND", band);
         }
 
         private void RequestExistingIcons(HashSet<uint> processes)
@@ -149,6 +161,7 @@ namespace Lunaris
         {
             if (timer != null) { timer.Stop(); timer = null; }
             if (window != IntPtr.Zero) {
+                RemoveProp(window, "TaskbandHWND");
                 DestroyWindow(window);
                 window = IntPtr.Zero;
             }
@@ -243,6 +256,9 @@ namespace Lunaris
         [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr FindWindow(string cls, string name);
         [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string name);
         [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr hwnd);
+        [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr GetProp(IntPtr hwnd, string key);
+        [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern bool SetProp(IntPtr hwnd, string key, IntPtr value);
+        [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern IntPtr RemoveProp(IntPtr hwnd, string key);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindow callback, IntPtr data);
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);

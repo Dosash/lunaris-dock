@@ -98,7 +98,7 @@ namespace Lunaris
             return list;
         }
 
-        internal AppEntry Match(string windowId, string processId, string path)
+        internal AppEntry Match(string windowId, string processId, string path, bool registeredOnly = false)
         {
             lock (gate)
             {
@@ -107,7 +107,7 @@ namespace Lunaris
                     (!String.IsNullOrEmpty(processId) && items.TryGetValue(processId, out item)) ||
                     (!String.IsNullOrEmpty(path) && (targets.TryGetValue(path, out item) || items.TryGetValue(path, out item))))
                     return item.App;
-                if (String.IsNullOrEmpty(path)) return null;
+                if (registeredOnly || String.IsNullOrEmpty(path)) return null;
                 AppEntry known;
                 if (processes.TryGetValue(path, out known)) return known;
                 string name = Path.GetFileNameWithoutExtension(path);

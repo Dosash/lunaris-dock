@@ -86,9 +86,16 @@ internal static partial class PreviewTests
         }
         void RegisterNative()
         {
-            var data=Data(); Shell_NotifyIcon(0,ref data);
+            var data=Data();
+            data.Flags |= 8;
+            data.StateMask = data.State = 1; // Register hidden, then reveal using just the GUID.
+            Shell_NotifyIcon(0,ref data);
             data.Version=4;
             Shell_NotifyIcon(4,ref data);
+            data.Owner = IntPtr.Zero;
+            data.Id = data.State = 0;
+            data.Flags = 0x20 | 8;
+            Shell_NotifyIcon(1,ref data);
         }
         void NativeAction(ref Message m)
         {

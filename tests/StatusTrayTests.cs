@@ -119,6 +119,18 @@ internal static partial class PreviewTests
         string value=Control(bar,"StatusBar.Tray").Current.ItemStatus;
         return new[]{"Expanded","Развёрнуто","Ausgeklappt","Expandido","已展开"}.Contains(value);
     }
+
+    [ComImport, Guid("56FDF342-FD6D-11D0-958A-006097C9A090"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ITaskbarList { void HrInit(); }
+
+    static void CheckTaskbarList()
+    {
+        var type = Type.GetTypeFromCLSID(new Guid("56FDF344-FD6D-11D0-958A-006097C9A090"));
+        var list = (ITaskbarList)Activator.CreateInstance(type);
+        try { list.HrInit(); }
+        finally { Marshal.ReleaseComObject(list); }
+        Console.WriteLine("PASS Windows taskbar list initialized while the upper tray was active");
+    }
     static void SetTray(AE bar,bool expanded)
     {
         if(TrayExpanded(bar)==expanded) return;
@@ -197,6 +209,7 @@ internal static partial class PreviewTests
                     SetTray(bar,true);
                     if(Visible(Control(bar,"StatusBar.NativeTray"))) throw new Exception("Native overflow command exposed.");
                     WaitFor(()=>TrayEntry(bar,app),"fixture icon found directly in the upper row");
+                    CheckTaskbarList();
                     if(checkExpanded!=null) checkExpanded(bar);
                     // Keep pointer highlighting and tooltips outside the sample.
                     var quiet=Center(bar,.08);

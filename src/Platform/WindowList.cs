@@ -14,18 +14,22 @@ namespace Lunaris
 
         internal WindowList(ShellCatalog catalog) { this.catalog = catalog; }
 
-        internal List<WindowEntry> Read()
+        internal List<WindowEntry> Read(bool includeHiddenApps = false)
         {
             var list = new List<WindowEntry>();
             EnumWindows(delegate(IntPtr window, IntPtr arg)
             {
                 uint pid;
                 GetWindowThreadProcessId(window, out pid);
-                if (pid == owner || !IsWindowVisible(window) || ShellWindow(window)) return true;
+                bool visible = IsWindowVisible(window);
+                if (pid == owner || (!visible && !includeHiddenApps) || ShellWindow(window)) return true;
+                // Include hidden main windows of registered apps, skipping popups and helper windows.
+                const long popup = 0x80000000L, systemMenu = 0x80000;
+                if (!visible && (GetWindowLongPtr(window, -16).ToInt64() & (popup | systemMenu)) != systemMenu) return true;
                 long style = GetWindowLongPtr(window, -20).ToInt64();
                 if ((style & 0x08000080) != 0 || ((style & 0x40000) == 0 && GetWindow(window, 4) != IntPtr.Zero)) return true;
                 int cloaked;
-                if (DwmGetWindowAttribute(window, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
+                if (visible && DwmGetWindowAttribute(window, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
                 var title = new StringBuilder(Math.Min(32767, GetWindowTextLength(window)) + 1);
                 if (GetWindowText(window, title, title.Capacity) == 0) return true;
                 string path, processId;
@@ -52,8 +56,9 @@ namespace Lunaris
                         return false;
                     }, IntPtr.Zero);
                 }
-                AppEntry app = catalog.Match(windowId, processId, path);
-                if (app != null) list.Add(new WindowEntry { Handle = window, Title = title.ToString(), AppId = app.Id, App = app, ProcessPath = path });
+                AppEntry app = catalog.Match(windowId, processId, path, !visible);
+                if (app != null) list.Add(new WindowEntry { Handle = visible ? window : IntPtr.Zero,
+                    ProcessId = pid, Title = title.ToString(), AppId = app.Id, App = app, ProcessPath = path });
                 return true;
             }, IntPtr.Zero);
             return list;

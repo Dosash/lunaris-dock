@@ -141,6 +141,7 @@ namespace Lunaris
 
         public List<AppEntry> GetApplications() { return catalog.Read(); }
         public List<WindowEntry> GetWindows() { return windows.Read(); }
+        internal List<WindowEntry> GetStatusApps() { return windows.Read(true); }
         public AppEntry ResolveApp(string id) { return catalog.Resolve(id); }
         internal AppEntry ResolveExecutablePin(string path) { return catalog.ResolveExecutablePin(path); }
         internal string PinIdentity(string pin) { return catalog.PinIdentity(pin); }
