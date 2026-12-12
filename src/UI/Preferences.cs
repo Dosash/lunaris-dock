@@ -101,6 +101,8 @@ namespace Lunaris
                 var release = ui.AvailableUpdate;
                 if (release != null) OpenLink(release.Url);
             };
+            Part<Button>("CheckUpdates").Click += delegate { ui.CheckUpdates(false, true); };
+            Part<Button>("InstallUpdate").Click += delegate { ui.CheckUpdates(true, true); };
             Part<Button>("CloseSettings").Click += delegate { Close(); };
             Part<Grid>("Toolbar").MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) {
                 if (e.LeftButton == MouseButtonState.Pressed) DragMove();
@@ -216,6 +218,9 @@ namespace Lunaris
             Resources["WindowRim"] = material == null ? (Brush)Appearance.Border : material.Rim;
             Resources["GroupSurface"] = material == null ? (Brush)Appearance.Panel : material.Group;
             Resources["Rule"] = Appearance.Border; Resources["Accent"] = Appearance.Accent;
+            Resources["AccentInk"] = SystemParameters.HighContrast ? SystemColors.HighlightTextBrush :
+                Appearance.Contrast(Appearance.Accent.Color, Colors.White) >= Appearance.Contrast(Appearance.Accent.Color, Colors.Black)
+                    ? Brushes.White : Brushes.Black;
             Resources["Tint"] = Appearance.Selection;
             Resources["Track"] = Appearance.Muted;
             Resources["On"] = Appearance.Accent;
@@ -260,6 +265,23 @@ namespace Lunaris
             link.Content = release == null ? null : Loc.Format("ReleaseLink", release.Version);
             link.ToolTip = release == null ? null : release.Url;
             link.Visibility = release == null ? Visibility.Collapsed : Visibility.Visible;
+            Part<Border>("UpdateCard").Visibility = link.Visibility;
+            Part<Button>("CheckUpdates").IsEnabled = !ui.UpdateBusy;
+            var install = Part<Button>("InstallUpdate");
+            install.IsEnabled = !ui.UpdateBusy && ui.UpdateSupported && release != null && release.Package != null;
+            string message = ui.UpdateMessage == "UpdateDownloading" ? Loc.Format("UpdateDownloading", ui.DownloadPercent) :
+                ui.UpdateMessage == null ? null : Loc.Get(ui.UpdateMessage);
+            Part<TextBlock>("UpdateResult").Text = message ?? (release == null ? "" : Loc.Format("UpdateFound", release.Version));
+            if (release == null) return;
+            var detail = Part<TextBlock>("UpdateDetail");
+            detail.Text = message ?? Loc.Get(release.Package == null ? "UpdateMissing" :
+                !ui.UpdateSupported ? "UpdateUnsupported" : "UpdateHint");
+            System.Windows.Automation.AutomationProperties.SetHelpText(install, detail.Text);
+        }
+
+        internal void ShowUpdate()
+        {
+            Part<ScrollViewer>("SettingsScroll").ScrollToTop();
         }
 
         private void OpenLink(string url)

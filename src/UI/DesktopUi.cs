@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
-using System.Runtime.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -58,6 +56,11 @@ namespace Lunaris
         private Preferences preferences;
         internal ReleaseInfo AvailableUpdate { get; private set; }
         private readonly ReleaseUpdates releases = new ReleaseUpdates();
+        private readonly CancellationTokenSource updateCancellation = new CancellationTokenSource();
+        internal bool UpdateBusy { get; private set; }
+        internal string UpdateMessage { get; private set; }
+        internal int DownloadPercent { get; private set; }
+        internal bool UpdateSupported { get; private set; }
         private DispatcherTimer releaseTimer;
         private DispatcherTimer timer, pointerTimer;
         private DispatcherTimer pendingSizeSave;
@@ -91,8 +94,8 @@ namespace Lunaris
             pointerTimer.Tick += delegate { UpdateVisibility(true); };
             pointerTimer.Start();
             releaseTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromHours(6) };
-            releaseTimer.Tick += RefreshUpdate;
-            RefreshUpdate(this, EventArgs.Empty);
+            releaseTimer.Tick += delegate { CheckUpdates(false, false); };
+            CheckUpdates(false, false);
             dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(delegate {
                 if (disposed || launchpad != null || !Appearance.Motion) return;
                 launchpad = new LaunchSurface(this);
@@ -100,30 +103,72 @@ namespace Lunaris
             }));
         }
 
-        // Invoked on the WPF dispatcher. Schedule the next check after this one
-        // finishes so a slow or unavailable service cannot produce overlapping polls.
-        private async void RefreshUpdate(object sender, EventArgs args)
+        private void UpdateStatus(string message)
         {
-            releaseTimer.Stop();
-            ReleaseInfo latest;
-            try { latest = await Task.Run<ReleaseInfo>(new Func<Task<ReleaseInfo>>(releases.LatestAsync)); }
-            catch (HttpRequestException) { return; }
-            catch (OperationCanceledException) { return; }
-            catch (ObjectDisposedException) { return; }
-            catch (SerializationException) { return; }
-            catch (System.Xml.XmlException) { return; }
-            catch (IOException) { return; }
-            finally { if (!disposed) releaseTimer.Start(); }
-            SetAvailableUpdate(latest);
+            UpdateMessage = message;
+            if (preferences != null) preferences.RefreshUpdates();
+        }
+
+        // All three entry points share one operation, even if Preferences is reopened.
+        internal async void CheckUpdates(bool install, bool manual)
+        {
+            if (disposed || UpdateBusy || (install && (!UpdateSupported || AvailableUpdate == null))) return;
+            UpdateBusy = true;
+            if (releaseTimer != null) releaseTimer.Stop();
+            var token = updateCancellation.Token;
+            string result = "UpdateCheckFailed";
+            UpdateStatus("UpdateChecking");
+            try
+            {
+                // Recheck on click so withdrawn or superseded releases are never installed from cache.
+                var latest = await Task.Run<ReleaseInfo>(new Func<Task<ReleaseInfo>>(releases.LatestAsync));
+                if (disposed) return;
+                SetAvailableUpdate(latest);
+                result = latest == null ? "UpdateCurrent" : null;
+                if (manual && preferences != null && latest != null) preferences.ShowUpdate();
+                if (!install || latest == null || latest.Package == null) return;
+
+                result = "UpdateDownloadFailed";
+                DownloadPercent = 0;
+                UpdateStatus("UpdateDownloading");
+                var progress = new Progress<int>(value => {
+                    if (disposed || UpdateMessage != "UpdateDownloading") return;
+                    DownloadPercent = value;
+                    UpdateStatus("UpdateDownloading");
+                });
+                var bytes = await releases.DownloadAsync(latest.Package, progress, token);
+                if (disposed) return;
+                result = "InstallFailed";
+                UpdateStatus("UpdateInstalling");
+                await Task.Run(() => UpdateInstaller.Start(bytes, latest.Version, Platform.Preview, token));
+                Exit();
+            }
+            catch (InvalidDataException) { result = "UpdateInvalid"; }
+            catch (Exception ex)
+            {
+                if (!(ex is System.Net.Http.HttpRequestException || ex is OperationCanceledException ||
+                      ex is InvalidOperationException || ex is System.Runtime.Serialization.SerializationException ||
+                      ex is System.Xml.XmlException || ex is IOException || ex is UnauthorizedAccessException ||
+                      ex is System.ComponentModel.Win32Exception || ex is System.Security.SecurityException)) throw;
+            }
+            finally
+            {
+                UpdateBusy = false;
+                if (!disposed)
+                {
+                    UpdateStatus(result);
+                    if (releaseTimer != null) releaseTimer.Start();
+                }
+            }
         }
 
         private void SetAvailableUpdate(ReleaseInfo latest)
         {
             if (disposed || latest == AvailableUpdate) return;
-            if (AvailableUpdate != null && latest != null && AvailableUpdate.Url == latest.Url) return;
+            bool same = AvailableUpdate != null && latest != null && AvailableUpdate.Url == latest.Url;
             AvailableUpdate = latest;
-            InvalidateDocks();
-            RenderDocks(false);
+            UpdateSupported = latest != null && Platform != null && UpdateInstaller.Supported(Platform.Preview);
+            if (!same) { InvalidateDocks(); RenderDocks(false); }
             if (preferences != null) preferences.RefreshUpdates();
         }
 
@@ -666,6 +711,8 @@ namespace Lunaris
             if (disposed) return;
             disposed = true;
             if (releaseTimer != null) releaseTimer.Stop();
+            updateCancellation.Cancel();
+            updateCancellation.Dispose();
             releases.Dispose();
             Platform.ShellChanged -= OnShellChanged;
             Platform.ToggleRequested -= OnToggle;

@@ -25,6 +25,24 @@
         </Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style x:Key="UpdateAction" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="{DynamicResource Tint}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="action" CornerRadius="8" Padding="12,7" BorderThickness="2" BorderBrush="Transparent"
+                Background="{TemplateBinding Background}">
+          <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" TextWrapping="Wrap"
+                     TextAlignment="Center" FontWeight="SemiBold"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="action" Property="Opacity" Value=".88"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="action" Property="Opacity" Value=".72"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="action" Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="action" Property="Opacity" Value=".55"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="SliderRail" TargetType="RepeatButton">
       <Setter Property="Focusable" Value="False"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
@@ -146,6 +164,20 @@
           </Style>
         </ScrollViewer.Resources>
         <StackPanel Margin="{DynamicResource Space.Content}">
+        <Border x:Name="UpdateCard" Style="{StaticResource Group}" Padding="14,12" Margin="0,10,0,0" Visibility="Collapsed">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+              <Button x:Name="ReleaseLink" AutomationProperties.AutomationId="ReleaseLink" Style="{StaticResource VersionLink}"
+                      Margin="-4,0,0,2" FontWeight="SemiBold" Visibility="Collapsed"/>
+              <TextBlock x:Name="UpdateDetail" AutomationProperties.AutomationId="UpdateDetail"
+                         TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+            </StackPanel>
+            <Button x:Name="InstallUpdate" Grid.Column="1" AutomationProperties.AutomationId="InstallUpdate"
+                    Style="{StaticResource UpdateAction}" Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentInk}"
+                    Margin="12,0,0,0" MaxWidth="158" VerticalAlignment="Center" Content="{DynamicResource Strings.InstallUpdate}"/>
+          </Grid>
+        </Border>
         <TextBlock x:Name="SectionAppearance" Style="{StaticResource Section}" Text="{DynamicResource Strings.Appearance}"/>
         <Border Style="{StaticResource Group}" Padding="7">
           <StackPanel>
@@ -213,8 +245,12 @@
             <Button x:Name="ProjectLink" AutomationProperties.AutomationId="ProjectLink" Style="{StaticResource VersionLink}"
                     Content="{DynamicResource Strings.ProjectLink}"/>
           </WrapPanel>
-          <Button x:Name="ReleaseLink" AutomationProperties.AutomationId="ReleaseLink" Style="{StaticResource VersionLink}"
-                  Margin="10,0,14,6" Visibility="Collapsed"/>
+          <WrapPanel Margin="14,0,14,10">
+            <Button x:Name="CheckUpdates" AutomationProperties.AutomationId="CheckUpdates" Style="{StaticResource UpdateAction}"
+                    Content="{DynamicResource Strings.CheckUpdates}" Margin="0,3,12,3"/>
+            <TextBlock x:Name="UpdateResult" AutomationProperties.AutomationId="UpdateResult" VerticalAlignment="Center"
+                       TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+          </WrapPanel>
           <Border Style="{StaticResource Line}"/>
           <CheckBox x:Name="ShowUpdateBadge" AutomationProperties.AutomationId="ShowUpdateBadge"
                     Content="{DynamicResource Strings.ShowUpdateBadge}"/>

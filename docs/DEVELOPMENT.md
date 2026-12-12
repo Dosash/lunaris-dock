@@ -20,7 +20,7 @@
 | Настройки, темы, шрифты и значки | [Preferences.xaml](../src/UI/Preferences.xaml), [Preferences.cs](../src/UI/Preferences.cs), [Appearance.cs](../src/UI/Appearance.cs) | `PreferencesColors.cs` — редактор палитры, `ThemeTransition.cs` — смена темы, `UiFonts.cs` — выбор установленного шрифта, `Visuals.Icon` — оформление значков. |
 | Язык установщика и интерфейса | [Lunaris.iss](../packaging/Lunaris.iss), [Localization.cs](../src/Localization.cs), [каталоги переводов](../src/Languages/) | Установщик записывает `InstallLanguage` в `HKCU\Software\LunarisDock`. Значение `Language` в профиле имеет приоритет. Новые строки добавляйте с одинаковым ключом и параметрами формата во все пять каталогов. |
 | Liquid Glass | [LiquidGlassMaterial.cs](../src/UI/LiquidGlassMaterial.cs), [LaunchGlass.cs](../src/UI/LaunchGlass.cs) | `LiquidGlass` хранится отдельно от цветовой темы. Кисти используются в Dock, Пуске и настройках, а Пуск также преломляет размытый образец фона у кромки окна. |
-| Уведомления о релизах | [ReleaseUpdates.cs](../src/ReleaseUpdates.cs), [Preferences.cs](../src/UI/Preferences.cs) | `LatestAsync` проверяет опубликованный релиз на GitHub при запуске и затем каждые шесть часов. `ShowUpdateBadge` управляет меткой на кнопке «Пуск». Ссылка в настройках открывает страницу соответствующего тега. |
+| Проверка и установка обновлений | [ReleaseUpdates.cs](../src/ReleaseUpdates.cs), [UpdateInstaller.cs](../src/UpdateInstaller.cs), [DesktopUi.cs](../src/UI/DesktopUi.cs), [Preferences.cs](../src/UI/Preferences.cs) | `CheckUpdates` запускается при старте, каждые шесть часов и по нажатию в настройках. `ShowUpdateBadge` управляет меткой на «Пуске». Только «Обновить» начинает загрузку. После проверки пакета `--apply-update` ждёт штатного выхода Dock, запускает Inno Setup либо заменяет файлы portable и перезапускает Dock. |
 | Клавиша Win, штатный Пуск, замена панели задач | [PlatformServices.cs](../src/Platform/PlatformServices.cs) | `WinKey.cs`, `WindowsStartRedirect.cs`, `TaskbarGuard.cs`. Последний также восстанавливает состояние панели после сбоя. |
 
 ## Профили и настройки
@@ -58,6 +58,12 @@ $env:LUNARIS_PROFILE = Join-Path $PWD 'build\demo-profile'
 | Повторная упаковка и сохранность данных | `.\tests\Portable.Publish.Tests.ps1` проверяет публикацию и откат во временном каталоге. |
 
 Полный прогон из ZIP, проверка на двух экранах и расположение журналов описаны в [приёмке portable](../tests/Проверка%20переносимой%20сборки.md). Проверки установки, удаления, перезапуска Explorer и блокировки экрана выполняются в тестовой учётной записи или ВМ по [инструкции для оболочки](../tests/Проверка%20оболочки.md).
+
+## Обновление из приложения
+
+Для тега `v<версия>` приложите к выпуску файлы `LunarisDock-<версия>-x64-Setup.exe`, `LunarisDock-<версия>-x64-Portable.zip` и одноимённые `.sha256` из сборки. Версия в теге, пакете и EXE должна совпадать. До появления пары из пакета и контрольной суммы кнопка установки недоступна, ссылка на выпуск остаётся. Загрузка ограничена 32 МиБ на пакет. Проверяются SHA-256 из файла с именем пакета и, если указан, digest GitHub. При изменении состава ZIP синхронизируйте `PortableFiles` со списком в `Publish-Portable.ps1`.
+
+Проверяйте переход между двумя версиями на отдельной копии. В portable запустите старую версию с `--preview`, нажмите «Обновить» и проверьте новую версию, сохранность `Data` и повторный запуск с `--preview`. Для установки через Inno Setup используйте тестовую учётную запись в обычном режиме. Проверьте, что при запуске с `/LUNARISUPDATE=1` автозапуск, выбранный язык и удалённые ярлыки остаются без изменений. Сборка из `build` без регистрации установки не запускает инсталлятор.
 
 ## Публикация
 

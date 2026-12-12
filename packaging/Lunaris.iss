@@ -1,5 +1,5 @@
 ﻿#ifndef ProductVersion
-  #define ProductVersion "1.3.1.15"
+  #define ProductVersion "1.3.1.16"
 #endif
 
 [Setup]
@@ -71,13 +71,13 @@ Source: "..\build\LunarisDock.exe.config"; DestDir: "{app}"; Flags: ignoreversio
 #endif
 
 [Icons]
-Name: "{userprograms}\Lunaris Dock"; Filename: "{app}\LunarisDock.exe"
-Name: "{userdesktop}\Lunaris Dock"; Filename: "{app}\LunarisDock.exe"
+Name: "{userprograms}\Lunaris Dock"; Filename: "{app}\LunarisDock.exe"; Check: not InAppUpdate
+Name: "{userdesktop}\Lunaris Dock"; Filename: "{app}\LunarisDock.exe"; Check: not InAppUpdate
 
 [Registry]
-Root: HKCU; Subkey: "Software\LunarisDock"; ValueType: string; ValueName: "InstallLanguage"; ValueData: "{language}"; Flags: uninsdeletevalue uninsdeletekeyifempty
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LunarisDock"; ValueData: """{app}\LunarisDock.exe"""; Tasks: startup
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "LunarisDock"; Flags: deletevalue; Tasks: not startup; Check: OwnsStartup
+Root: HKCU; Subkey: "Software\LunarisDock"; ValueType: string; ValueName: "InstallLanguage"; ValueData: "{language}"; Flags: uninsdeletevalue uninsdeletekeyifempty; Check: not InAppUpdate
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LunarisDock"; ValueData: """{app}\LunarisDock.exe"""; Tasks: startup; Check: not InAppUpdate
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "LunarisDock"; Flags: deletevalue; Tasks: not startup; Check: not InAppUpdate and OwnsStartup
 
 [Run]
 Filename: "{app}\LunarisDock.exe"; Description: "{cm:LaunchProgram,Lunaris Dock}"; Flags: postinstall nowait skipifsilent
@@ -94,6 +94,12 @@ function OpenImageForReplacement(FileName: string; Access, Share: DWORD; Securit
   external 'CreateFileW@kernel32.dll stdcall';
 function CloseImage(Handle: Integer): Boolean;
   external 'CloseHandle@kernel32.dll stdcall';
+
+function InAppUpdate(): Boolean;
+begin
+  if IsUninstaller then begin Result := False; exit; end;
+  Result := WizardSilent and (ExpandConstant('{param:LUNARISUPDATE|0}') = '1');
+end;
 
 function OwnsStartup(): Boolean;
 var
@@ -112,14 +118,17 @@ begin
   Result := True;
   Exe := ExpandConstant('{app}\LunarisDock.exe');
   if not FileExists(Exe) then exit;
-  Result := Exec(Exe, '--exit', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Status);
-  if not Result then exit;
-  Result := Status = 0;
-  if not Result then exit;
-  Result := Exec(Exe, '--recover', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Status);
-  if not Result then exit;
-  Result := Status = 0;
-  if not Result then exit;
+  { The update helper already waited for its own Dock. Leave other profiles alone. }
+  if not InAppUpdate then begin
+    Result := Exec(Exe, '--exit', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Status);
+    if not Result then exit;
+    Result := Status = 0;
+    if not Result then exit;
+    Result := Exec(Exe, '--recover', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Status);
+    if not Result then exit;
+    Result := Status = 0;
+    if not Result then exit;
+  end;
   { Both Dock and its recovery process may still have the image mapped. }
   for I := 0 to 100 do begin
     F := OpenImageForReplacement(Exe, $C0000000, 0, 0, 3, $80, 0);

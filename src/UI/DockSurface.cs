@@ -368,11 +368,17 @@ namespace Lunaris
                 var marked = new Grid();
                 image.Child = marked;
                 marked.Children.Add(artwork);
-                double diameter = Math.Max(8, Math.Round(art * .24));
-                var badge = new Ellipse { Width = diameter, Height = diameter, HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0,-1,-1,0), IsHitTestVisible = false,
-                    Fill = SystemParameters.HighContrast ? SystemColors.HighlightBrush : Visuals.Brush("#DD493E"),
-                    Stroke = SystemParameters.HighContrast ? SystemColors.WindowBrush : Brushes.White, StrokeThickness = 1.5 };
+                double diameter = Math.Max(13, Math.Round(art * .36));
+                var badge = new Border { Width = diameter, Height = diameter, HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0,-2,-2,0), IsHitTestVisible = false,
+                    Background = SystemParameters.HighContrast ? SystemColors.HighlightBrush : Visuals.Brush("#CB3832"),
+                    BorderBrush = SystemParameters.HighContrast ? SystemColors.WindowBrush : Brushes.White,
+                    CornerRadius = new CornerRadius(diameter / 2), BorderThickness = new Thickness(1.5),
+                    Child = new Path { Data = Geometry.Parse("M4,0 L4,9 M0,5 L4,9 8,5"), Stretch = Stretch.Uniform,
+                        Width = diameter * .48, Height = diameter * .53, StrokeThickness = Math.Max(1.4, diameter * .10),
+                        Stroke = SystemParameters.HighContrast ? SystemColors.HighlightTextBrush : Brushes.White,
+                        StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round }
+                };
                 AutomationProperties.SetAutomationId(badge, "Dock.UpdateBadge");
                 marked.Children.Add(badge);
                 string status = Loc.Format("UpdateStatus", ui.AvailableUpdate.Version);

@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Runtime.Serialization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -89,6 +90,129 @@ internal static class ReleaseUpdateTests
         catch (SerializationException) { Console.WriteLine("PASS incomplete release metadata rejected"); }
     }
 
+    const string Setup = "LunarisDock-2.0.0-x64-Setup.exe";
+    const string Portable = "LunarisDock-2.0.0-x64-Portable.zip";
+    static readonly byte[] Payload = Encoding.ASCII.GetBytes("test package");
+
+    static string Digest()
+    {
+        using (var sha = SHA256.Create())
+            return BitConverter.ToString(sha.ComputeHash(Payload)).Replace("-", "").ToLowerInvariant();
+    }
+
+    static string Assets(string name)
+    {
+        return "{\"name\":\"" + name + "\",\"size\":" + Payload.Length + ",\"state\":\"uploaded\"," +
+            "\"digest\":\"sha256:" + Digest() + "\",\"browser_download_url\":\"https://invalid.example\"}," +
+            "{\"name\":\"" + name + ".sha256\",\"size\":99,\"state\":\"uploaded\"}";
+    }
+
+    static object WithAssets(bool portable, string assets)
+    {
+        var json = Body("v2.0.0",false,false).TrimEnd('}') + ",\"assets\":[" + assets + "]}";
+        using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+            return Updates.GetMethod("ParseRelease", Static).Invoke(null, new object[]{stream, new Version(1,9,0), portable});
+    }
+
+    static object Package(object release)
+    {
+        return release.GetType().GetField("Package", Instance).GetValue(release);
+    }
+
+    sealed class AssetsReply : HttpMessageHandler
+    {
+        internal string Name, Redirect = "https://release-assets.githubusercontent.com/download";
+        internal byte[] Bytes = Payload;
+        internal string Record;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            string url = request.RequestUri.AbsoluteUri;
+            string expected = Project + "/releases/download/v2.0.0/" + Name;
+            var response = new HttpResponseMessage(HttpStatusCode.OK);
+            if (url == expected + ".sha256")
+                response.Content = new StringContent(Record ?? Digest() + "  " + Name + "\r\n");
+            else if (url == expected)
+            {
+                response.StatusCode = HttpStatusCode.Found;
+                response.Headers.Location = new Uri(Redirect);
+            }
+            else if (url == "https://release-assets.githubusercontent.com/download")
+                response.Content = new ByteArrayContent(Bytes);
+            else throw new Exception("Unexpected asset request: " + url);
+            return Task.FromResult(response);
+        }
+    }
+
+    static byte[] Download(object package, AssetsReply handler)
+    {
+        using (var service = (IDisposable)Activator.CreateInstance(Updates,Instance,null,new object[]{handler},null))
+        {
+            var task = (Task<byte[]>)Updates.GetMethod("DownloadAsync",Instance).Invoke(service,
+                new object[]{package, null, CancellationToken.None});
+            return task.GetAwaiter().GetResult();
+        }
+    }
+
+    static void Downloads()
+    {
+        string both = Assets(Setup) + "," + Assets(Portable);
+        var setup = Package(WithAssets(false,both));
+        var zip = Package(WithAssets(true,both));
+        Require(Download(setup,new AssetsReply { Name = Setup }).SequenceEqual(Payload) &&
+                Download(zip,new AssetsReply { Name = Portable }).SequenceEqual(Payload),
+            "canonical versioned Setup and portable downloads follow the GitHub CDN and verify both hashes");
+        Require(Package(WithAssets(true,Assets(Setup))) == null &&
+                Package(WithAssets(false,Assets(Setup).Replace(".sha256", ".txt"))) == null &&
+                Package(WithAssets(false,Assets(Setup).Replace("uploaded", "starter"))) == null &&
+                Package(WithAssets(false,Assets(Setup).Replace("2.0.0","2.1.0"))) == null,
+            "incomplete, mismatched and unpublished assets keep the release manual");
+        foreach (var bad in new[] {
+            new AssetsReply { Record = Digest() + "  " + Portable },
+            new AssetsReply { Record = new string('a',64) + "  " + Setup },
+            new AssetsReply { Bytes = new byte[Payload.Length] },
+            new AssetsReply { Bytes = new byte[Payload.Length+1] },
+            new AssetsReply { Redirect = "http://release-assets.githubusercontent.com/download" },
+            new AssetsReply { Redirect = "https://release-assets.githubusercontent.com.invalid.example/download" }
+        })
+        {
+            bad.Name = Setup;
+            try { Download(setup,bad); throw new Exception("Unsafe download accepted."); }
+            catch (InvalidDataException) { }
+        }
+        var inconsistent = Package(WithAssets(false,Assets(Setup).Replace(Digest(), new string('b',64))));
+        try { Download(inconsistent,new AssetsReply {Name=Setup}); throw new Exception("Wrong API digest accepted."); }
+        catch (InvalidDataException) { Console.WriteLine("PASS invalid hashes, filenames, oversized downloads and untrusted redirects rejected"); }
+    }
+
+    static void Rollback()
+    {
+        var installer = Product.GetType("Lunaris.UpdateInstaller",true);
+        string root = Path.Combine(Path.GetTempPath(), "Lunaris-update-test-" + Guid.NewGuid().ToString("N"));
+        string stage = Path.Combine(root,"stage");
+        Directory.CreateDirectory(stage);
+        Directory.CreateDirectory(Path.Combine(root,"Data"));
+        string profile = Path.Combine(root,"Data","settings.json");
+        string[] names = (string[])installer.GetField("PortableFiles",Static).GetValue(null);
+        var replace = installer.GetMethod("ReplacePortable",Static);
+        try
+        {
+            File.WriteAllText(profile,"private");
+            foreach (string name in names) File.WriteAllText(Path.Combine(root,name),"old");
+            foreach (bool fail in new[]{true,false})
+            {
+                foreach (string name in names) File.WriteAllText(Path.Combine(stage,name),"new");
+                bool restarted = false;
+                Action restart = delegate { if (fail) throw new IOException("fake launch failure"); restarted = true; };
+                try { replace.Invoke(null,new object[]{stage,root,restart}); }
+                catch (TargetInvocationException ex) { if (!fail || !(ex.InnerException is IOException)) throw; }
+                Require(restarted != fail && names.All(n => File.ReadAllText(Path.Combine(root,n)) == (fail ? "old" : "new")) &&
+                    File.ReadAllText(profile) == "private" && !Directory.EnumerateFileSystemEntries(stage).Any(),
+                    fail ? "portable restart failure rolls back every replaced file" : "portable restart commits only package files and leaves Data intact");
+            }
+        }
+        finally { Directory.Delete(root,true); }
+    }
+
     static DependencyObject WithId(DependencyObject root, string id)
     {
         if (AutomationProperties.GetAutomationId(root) == id) return root;
@@ -158,6 +282,11 @@ internal static class ReleaseUpdateTests
             var view = (FrameworkElement)prefs.Content;
             Support(prefs,view);
             var link = (Button)view.FindName("ReleaseLink");
+            var install = (Button)view.FindName("InstallUpdate");
+            var check = (Button)view.FindName("CheckUpdates");
+            var card = (Border)view.FindName("UpdateCard");
+            Require(card.Visibility == Visibility.Collapsed && check.IsEnabled && !install.IsEnabled,
+                "manual release check available without an update");
             string version = (string)Updates.GetField("CurrentVersion", Static).GetValue(null);
             Require(link.Visibility == Visibility.Collapsed && (string)((Button)view.FindName("ProjectLink")).ToolTip == Project &&
                 ((TextBlock)view.FindName("CurrentVersion")).Text.Contains(version), "settings expose app version and project before a release is available");
@@ -167,6 +296,17 @@ internal static class ReleaseUpdateTests
             Require(link.Visibility == Visibility.Visible && link.Content.ToString().Contains("2.0.0") &&
                 (string)link.ToolTip == Project + "/releases/tag/v2.0.0" && writes == 0,
                 "release notification updates the existing settings without saving the profile");
+            Require(card.Visibility == Visibility.Visible && !install.IsEnabled &&
+                !String.IsNullOrEmpty(((TextBlock)view.FindName("UpdateDetail")).Text),
+                "missing packages preserve the link without enabling installation");
+            typeof(DesktopUi).GetProperty("UpdateSupported",Instance).SetValue(ui,true,null);
+            prefsType.GetMethod("RefreshUpdates",Instance).Invoke(prefs,null);
+            Require(!install.IsEnabled,"a release without a checksum cannot be installed");
+            publish.Invoke(ui,new[]{WithAssets(false,Assets(Setup))});
+            Require(!install.IsEnabled,"an installed preview cannot run Setup");
+            typeof(DesktopUi).GetProperty("UpdateSupported",Instance).SetValue(ui,true,null);
+            prefsType.GetMethod("RefreshUpdates",Instance).Invoke(prefs,null);
+            Require(install.IsEnabled && install.Content != null,"assets published later under the same tag enable one-click update");
             var screenType = Product.GetType("Lunaris.ScreenInfo", true);
             var bounds = new Rect(-32000,-32000,1000,600);
             var screen = Activator.CreateInstance(screenType, Instance, null, new object[]{"test","test",true,bounds,bounds,1.0}, null);
@@ -193,7 +333,7 @@ internal static class ReleaseUpdateTests
     [STAThread]
     public static int Main()
     {
-        try { Responses(); Surfaces(); return 0; }
+        try { Responses(); Downloads(); Rollback(); Surfaces(); return 0; }
         catch (Exception ex) { Console.WriteLine(ex); return 1; }
     }
 }

@@ -28,6 +28,8 @@ namespace Lunaris
             try
             {
                 if (args.Length > 0 && args[0] == "--guardian") return PlatformServices.RunGuardian(args);
+                if (args.Length > 0 && args[0] == "--apply-update") return UpdateInstaller.Run(args);
+                if (args.Length >= 2 && args[0] == "--updated") UpdateInstaller.CleanHelper(args[1]);
                 if (Has(args, "--recover")) { PlatformServices.RecoverTaskbar(); return 0; }
                 bool preview = Has(args, "--preview");
                 SettingsStore.Preview = preview;

@@ -4,7 +4,7 @@ param(
     [switch]$PortableOnly,
     [switch]$InstallerOnly,
     [string]$Iscc,
-    [string]$PackageVersion = '1.3.1.15'
+    [string]$PackageVersion = '1.3.1.16'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,7 +40,7 @@ try {
         $argsCsc += "/resource:$source\Languages\$code.txt,Lunaris.Languages.$code.txt"
     }
     foreach ($name in 'System','System.Core','System.Net.Http','System.Xaml','System.Xml','System.Drawing','System.Windows.Forms',
-                      'System.Runtime.Serialization','Microsoft.CSharp','System.Management','System.Security','System.Configuration') {
+                      'System.Runtime.Serialization','Microsoft.CSharp','System.Management','System.Security','System.Configuration','System.IO.Compression') {
         $argsCsc += "/reference:$framework\$name.dll"
     }
     foreach ($name in 'PresentationCore','PresentationFramework','WindowsBase','UIAutomationTypes','UIAutomationProvider','UIAutomationClient') {
