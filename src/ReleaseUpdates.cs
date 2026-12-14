@@ -84,12 +84,12 @@ namespace Lunaris
             return version.Revision >= 0 ? version : new Version(version.Major, version.Minor, Math.Max(0, version.Build), 0);
         }
 
-        internal async Task<ReleaseInfo> LatestAsync()
+        internal async Task<ReleaseInfo> LatestAsync(CancellationToken token)
         {
             using (var request = new HttpRequestMessage(HttpMethod.Get, LatestUrl))
             {
                 request.Headers.Accept.ParseAdd("application/vnd.github+json");
-                using (var response = await client.SendAsync(request).ConfigureAwait(false))
+                using (var response = await client.SendAsync(request, token).ConfigureAwait(false))
                 {
                     if (response.StatusCode == HttpStatusCode.NotFound) return null;
                     response.EnsureSuccessStatusCode();

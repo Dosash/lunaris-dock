@@ -57,6 +57,7 @@ namespace Lunaris
         internal ReleaseInfo AvailableUpdate { get; private set; }
         private readonly ReleaseUpdates releases = new ReleaseUpdates();
         private readonly CancellationTokenSource updateCancellation = new CancellationTokenSource();
+        private CancellationTokenSource backgroundCheck;
         internal bool UpdateBusy { get; private set; }
         internal string UpdateMessage { get; private set; }
         internal int DownloadPercent { get; private set; }
@@ -109,20 +110,35 @@ namespace Lunaris
             if (preferences != null) preferences.RefreshUpdates();
         }
 
-        // All three entry points share one operation, even if Preferences is reopened.
+        internal void SetAutoCheckUpdates(bool enabled)
+        {
+            Settings.AutoCheckUpdates = enabled;
+            if (enabled) CheckUpdates(false, false);
+            else
+            {
+                if (releaseTimer != null) releaseTimer.Stop();
+                if (backgroundCheck != null) backgroundCheck.Cancel();
+                if (preferences != null) preferences.RefreshUpdates();
+            }
+        }
+
+        // Automatic and manual checks share one operation, even if Preferences is reopened.
         internal async void CheckUpdates(bool install, bool manual)
         {
-            if (disposed || UpdateBusy || (install && (!UpdateSupported || AvailableUpdate == null))) return;
+            if (disposed || UpdateBusy || (!manual && !Settings.AutoCheckUpdates) ||
+                (install && (!UpdateSupported || AvailableUpdate == null))) return;
             UpdateBusy = true;
             if (releaseTimer != null) releaseTimer.Stop();
-            var token = updateCancellation.Token;
+            if (!manual) backgroundCheck = CancellationTokenSource.CreateLinkedTokenSource(updateCancellation.Token);
+            var token = manual ? updateCancellation.Token : backgroundCheck.Token;
+            string previous = UpdateMessage;
             string result = "UpdateCheckFailed";
             UpdateStatus("UpdateChecking");
             try
             {
                 // Recheck on click so withdrawn or superseded releases are never installed from cache.
-                var latest = await Task.Run<ReleaseInfo>(new Func<Task<ReleaseInfo>>(releases.LatestAsync));
-                if (disposed) return;
+                var latest = await Task.Run<ReleaseInfo>(() => releases.LatestAsync(token), token);
+                if (disposed || token.IsCancellationRequested) return;
                 SetAvailableUpdate(latest);
                 result = latest == null ? "UpdateCurrent" : null;
                 if (manual && preferences != null && latest != null) preferences.ShowUpdate();
@@ -153,11 +169,17 @@ namespace Lunaris
             }
             finally
             {
+                if (!manual) { backgroundCheck.Dispose(); backgroundCheck = null; }
                 UpdateBusy = false;
                 if (!disposed)
                 {
-                    UpdateStatus(result);
-                    if (releaseTimer != null) releaseTimer.Start();
+                    UpdateStatus(token.IsCancellationRequested ? previous : result);
+                    // The user can turn checks back on before cancellation completes.
+                    if (Settings.AutoCheckUpdates)
+                    {
+                        if (token.IsCancellationRequested) CheckUpdates(false, false);
+                        else if (releaseTimer != null) releaseTimer.Start();
+                    }
                 }
             }
         }
@@ -255,28 +277,37 @@ namespace Lunaris
             if (!Settings.InitializePins || Catalog.Count == 0) return;
             if (Settings.Pins.Count == 0)
             {
-                string[][] groups = {
-                    new[] {"Проводник","File Explorer","Windows Explorer"},
-                    new[] {"Microsoft Edge","Google Chrome","Firefox","Яндекс Браузер","Yandex"},
-                    new[] {"Параметры","Settings"},
-                    new[] {"Фотографии","Photos","Microsoft Photos"},
-                    new[] {"Терминал","Terminal","Windows Terminal","Windows PowerShell"},
-                    new[] {"Блокнот","Notepad"},
-                    new[] {"Калькулятор","Calculator","Windows Calculator"},
-                    new[] {"Paint","Microsoft Paint","Рисование"},
-                    new[] {"Microsoft Store","Магазин Microsoft","Store"},
-                    new[] {"Медиаплеер","Медиапроигрыватель","Media Player","Windows Media Player","Часы","Clock","Windows Clock"}
-                };
-                foreach (var names in groups)
-                {
-                    var entry = names.Select(n => Catalog.FirstOrDefault(a => String.Equals(a.Name, n,
-                        StringComparison.CurrentCultureIgnoreCase))).FirstOrDefault(a => a != null);
-                    if (entry != null) Settings.Pins.Add(entry.Id);
-                }
+                const string app = "_8wekyb3d8bbwe!App";
+                PinInitial("Microsoft.Windows.Explorer", "Проводник", "File Explorer", "Windows Explorer");
+                PinInitial("MSEdge", "Microsoft Edge", "Google Chrome", "Firefox", "Яндекс Браузер", "Yandex");
+                PinInitial("windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel",
+                    "Параметры", "Settings");
+                PinInitial("Microsoft.Windows.Photos" + app, "Фотографии", "Photos", "Microsoft Photos");
+                PinInitial("Microsoft.WindowsTerminal" + app, "Терминал", "Terminal", "Windows Terminal", "Windows PowerShell");
+                PinInitial("Microsoft.WindowsNotepad" + app, "Блокнот", "Notepad");
+                PinInitial("Microsoft.WindowsCalculator" + app, "Калькулятор", "Calculator", "Windows Calculator");
+                PinInitial("Microsoft.Paint" + app, "Paint", "Microsoft Paint", "Рисование");
+                PinInitial("Microsoft.WindowsStore" + app, "Microsoft Store", "Магазин Microsoft", "Store");
+                if (!PinInitial("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic",
+                    "Медиаплеер", "Медиапроигрыватель", "Media Player", "Windows Media Player"))
+                    PinInitial("Microsoft.WindowsAlarms" + app, "Часы", "Clock", "Windows Clock");
             }
             if (Settings.Pins.Count == 0) return;
             Settings.InitializePins = false;
             Persist();
+        }
+
+        private bool PinInitial(string id, params string[] names)
+        {
+            // AppsFolder IDs survive a display language change. Keep the old name
+            // fallback for classic shortcuts and alternative applications.
+            AppEntry entry;
+            if (!byId.TryGetValue(id, out entry))
+                entry = names.Select(n => Catalog.FirstOrDefault(a => String.Equals(a.Name, n,
+                    StringComparison.CurrentCultureIgnoreCase))).FirstOrDefault(a => a != null);
+            if (entry == null || Settings.Pins.Contains(entry.Id, StringComparer.OrdinalIgnoreCase)) return false;
+            Settings.Pins.Add(entry.Id);
+            return true;
         }
 
         private void UpdateWindows()

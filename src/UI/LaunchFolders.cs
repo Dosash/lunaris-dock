@@ -43,10 +43,11 @@ namespace Lunaris
         private void UpdateFolderHeader()
         {
             bool atRoot = folderId == LaunchLibrary.Root;
-            title.Text = search.Text.Trim().Length > 0 ? Loc.Get("Search") : atRoot ? Loc.Get("Apps") : library.Find(folderId).Name;
-            title.ToolTip = atRoot ? null : Visuals.Tip(FolderPath(folderId));
-            AutomationProperties.SetName(title, title.Text);
             bool inside = !atRoot && !globalQuery;
+            if (globalQuery) title.Text = results.Count == 0 ? Loc.Get("Search") : Loc.Format("SearchResults", results.Count);
+            else title.Text = atRoot ? Loc.Get("Apps") : library.Find(folderId).Name;
+            title.ToolTip = inside ? Visuals.Tip(FolderPath(folderId)) : null;
+            UpdateSearchHeader();
             breadcrumb.Visibility = inside ? Visibility.Visible : Visibility.Collapsed;
             if (inside) {
                 string parent = ParentFolder();
@@ -61,8 +62,7 @@ namespace Lunaris
         {
             Action change = delegate {
                 category = "All"; folderId = destination; selected = 0;
-                clearingQuery = true;
-                try { search.Clear(); } finally { clearingQuery = false; }
+                ResetSearch();
                 BuildPills(); RefreshCatalog(selection);
             };
             if (DesktopUi.IdEqual(folderId,destination) && !globalQuery) change();
@@ -83,7 +83,7 @@ namespace Lunaris
 
         private void NavigateUp()
         {
-            if (globalQuery) { search.Clear(); Keyboard.Focus(search); return; }
+            if (search.Text.Length != 0) { ClearSearch(); return; }
             if (folderId != LaunchLibrary.Root) Navigate(ParentFolder(), folderId);
         }
 
@@ -161,7 +161,7 @@ namespace Lunaris
                     if (!item.IsSystem)
                     {
                         LibraryAction(menu, "Launchpad.Folder.Rename", Loc.Get("RenameMenu"), delegate { EditFolderName(item, item.ParentId); });
-                        LibraryAction(menu, "Launchpad.Folder.Remove", Loc.Get("RemoveFolder"), delegate { RemoveFolder(item); });
+                        LibraryAction(menu, "Launchpad.Folder.Remove", Loc.Get("RemoveFolder"), delegate { ConfirmRemoveFolder(item); });
                     }
                 }
                 string key = item.IsFolder ? DockItem.FolderPrefix + item.Id : item.App.Id;
@@ -195,8 +195,10 @@ namespace Lunaris
             var modifiers = Keyboard.Modifiers;
             if (e.Key == Key.N && modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
                 EditFolderName(null, BrowsingFolder ? folderId : LaunchLibrary.Root);
-            else if ((e.Key == Key.System && e.SystemKey == Key.Left && modifiers == ModifierKeys.Alt ||
-                      e.Key == Key.Back && search.Text.Length == 0) && folderId != LaunchLibrary.Root)
+            else if (e.Key == Key.System && e.SystemKey == Key.Left && modifiers == ModifierKeys.Alt &&
+                     (search.Text.Length != 0 || folderId != LaunchLibrary.Root))
+                NavigateUp();
+            else if (e.Key == Key.Back && search.Text.Length == 0 && folderId != LaunchLibrary.Root)
                 NavigateUp();
             else if (e.Key == Key.F2 && item != null && item.IsFolder && !item.IsSystem)
                 EditFolderName(item, item.ParentId);
@@ -205,7 +207,7 @@ namespace Lunaris
                 if (tile != null) { tile.ContextMenu.PlacementTarget = tile; tile.ContextMenu.IsOpen = true; }
             }
             else if ((e.Key == Key.Left || e.Key == Key.Right) && modifiers == (ModifierKeys.Control | ModifierKeys.Shift) &&
-                     BrowsingFolder && item != null) ShiftItem(item, e.Key == Key.Left ? -1 : 1);
+                     BrowsingFolder && search.Text.Length == 0 && item != null) ShiftItem(item, e.Key == Key.Left ? -1 : 1);
             else return false;
             e.Handled = true;
             return true;

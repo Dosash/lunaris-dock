@@ -58,6 +58,7 @@ namespace Lunaris
         [DataMember] public string Language = Loc.DefaultLanguage;
         [DataMember] public bool LiquidGlass;
         [DataMember] public bool ShowStatusBar = true;
+        [DataMember] public bool AutoCheckUpdates = true;
         [DataMember] public bool ShowUpdateBadge = true;
         [DataMember] public string CustomSurface = DefaultCustomSurface;
         [DataMember] public string CustomText = DefaultCustomText;
@@ -75,6 +76,7 @@ namespace Lunaris
             MagnifyScale = 1.28;
             HideDockWhenCovered = true;
             ShowStatusBar = true;
+            AutoCheckUpdates = true;
             ShowUpdateBadge = true;
             Theme = "system";
             Language = Loc.DefaultLanguage;
@@ -215,28 +217,113 @@ namespace Lunaris
 
         public static UserSettings Load()
         {
-            var path = Path.Combine(ProfileDirectory, "settings.json");
+            string notice;
+            return Load(out notice);
+        }
+
+        internal static UserSettings Load(out string notice)
+        {
+            notice = null;
+            string path = Path.Combine(ProfileDirectory, "settings.json");
             Exception readError = null;
-            foreach (var candidate in new[] { path, path + ".bak" })
+            byte[] main = ReadFile(path, ref readError);
+            var settings = ParseSettings(main);
+            if (settings != null) return settings;
+
+            byte[] backup = ReadFile(path + ".bak", ref readError);
+            settings = ParseSettings(backup);
+            if (readError != null)
             {
-                if (!File.Exists(candidate)) continue;
-                try
-                {
-                    using (var file = File.OpenRead(candidate))
-                    {
-                        var result = (UserSettings)new DataContractJsonSerializer(typeof(UserSettings)).ReadObject(file);
-                        if (result == null) continue;
-                        result.Normalize();
-                        return result;
-                    }
-                }
-                catch (SerializationException) { }
-                catch (System.Xml.XmlException) { }
-                catch (IOException ex) { readError = ex; }
-                catch (UnauthorizedAccessException ex) { readError = ex; }
+                // A locked file may be perfectly healthy. Leave both files alone.
+                if (settings == null) throw new IOException(Loc.Get("ReadSettingsError"), readError);
+                notice = "SettingsBackupInUse";
+                return settings;
             }
-            if (readError != null) throw new IOException(Loc.Get("ReadSettingsError"), readError);
+            if (settings != null)
+            {
+                // Restore the exact bytes, including any fields unknown to this version.
+                // The next normal save will rotate a good primary into .bak.
+                WriteAtomic(path, main == null ? null : CorruptPath(false),
+                            file => file.Write(backup, 0, backup.Length));
+                notice = "SettingsRestored";
+                return settings;
+            }
+            if (backup != null || main != null)
+            {
+                if (backup != null) File.Move(path + ".bak", CorruptPath(true));
+                if (main != null) File.Move(path, CorruptPath(false));
+                notice = "SettingsReset";
+            }
             return new UserSettings();
+        }
+
+        private static string CorruptPath(bool backup)
+        {
+            string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            string id = Guid.NewGuid().ToString("N").Substring(0, 8);
+            return Path.Combine(ProfileDirectory, "settings.corrupt-" + stamp + "-" + id + (backup ? "-backup.json" : ".json"));
+        }
+
+        private static byte[] ReadFile(string path, ref Exception error)
+        {
+            try { return File.ReadAllBytes(path); }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+            catch (IOException ex) { error = ex; }
+            catch (UnauthorizedAccessException ex) { error = ex; }
+            return null;
+        }
+
+        // DataContractJsonSerializer accepts some truncated objects, including
+        // {"Library":{"Folders":[]} where only the inner object was closed.
+        // Check the outer boundary and leave member parsing to the serializer.
+        private static bool CompleteRoot(byte[] data, int offset)
+        {
+            if (data.Length - offset < 2) return false;
+            bool bigEndian = data[offset] == 0;
+            int step = bigEndian || data[offset + 1] == 0 ? 2 : 1;
+            if ((data.Length - offset) % step != 0) return false;
+            bool quoted = false;
+            int depth = 0;
+            bool complete = false;
+            for (int i = offset; i < data.Length; i += step)
+            {
+                int c = data[i];
+                if (step == 2) c = bigEndian ? (c << 8) | data[i+1] : c | (data[i+1] << 8);
+                if (quoted)
+                {
+                    if (c == '\\') i += step;
+                    else if (c == '"') quoted = false;
+                    continue;
+                }
+                if (c == ' ' || c == '\n' || c == '\r' || c == '\t') continue;
+                if (complete || (depth == 0 && c != '{')) return false;
+                if (c == '"') quoted = true;
+                else if (c == '{') ++depth;
+                else if (c == '}' && --depth == 0) complete = true;
+            }
+            return complete;
+        }
+
+        private static UserSettings ParseSettings(byte[] data)
+        {
+            if (data == null) return null;
+            int offset = 0;
+            if (data.Length >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF) offset = 3;
+            else if (data.Length >= 2 && ((data[0] == 0xFF && data[1] == 0xFE) ||
+                                         (data[0] == 0xFE && data[1] == 0xFF))) offset = 2;
+            if (!CompleteRoot(data, offset)) return null;
+            try
+            {
+                using (var file = new MemoryStream(data, offset, data.Length - offset, false))
+                {
+                    var result = (UserSettings)new DataContractJsonSerializer(typeof(UserSettings)).ReadObject(file);
+                    if (result != null) result.Normalize();
+                    return result;
+                }
+            }
+            catch (SerializationException) { return null; }
+            catch (System.Xml.XmlException) { return null; }
         }
 
         public static void Save(UserSettings value)
@@ -244,15 +331,20 @@ namespace Lunaris
             value.Normalize();
             Directory.CreateDirectory(ProfileDirectory);
             var path = Path.Combine(ProfileDirectory, "settings.json");
+            WriteAtomic(path, path + ".bak", file => new DataContractJsonSerializer(typeof(UserSettings)).WriteObject(file, value));
+        }
+
+        private static void WriteAtomic(string path, string previous, Action<FileStream> write)
+        {
             var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
-                    new DataContractJsonSerializer(typeof(UserSettings)).WriteObject(file, value);
+                    write(file);
                     file.Flush(true);
                 }
-                if (File.Exists(path)) File.Replace(temp, path, path + ".bak");
+                if (previous != null && File.Exists(path)) File.Replace(temp, path, previous);
                 else File.Move(temp, path);
             }
             finally

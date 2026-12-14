@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -14,6 +15,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Navigation;
+using System.Windows.Threading;
 using Lunaris;
 
 internal static class ReleaseUpdateTests
@@ -46,11 +48,20 @@ internal static class ReleaseUpdateTests
     {
         internal HttpStatusCode Status;
         internal string Content;
+        internal int Requests;
+        internal TaskCompletionSource<HttpResponseMessage> Pending;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             if (request.RequestUri.AbsoluteUri != "https://api.github.com/repos/Dosash/lunaris-dock/releases/latest" ||
                 request.Headers.UserAgent.Count == 0 || request.Headers.Authorization != null)
                 throw new Exception("Unexpected release request.");
+            var pending = Pending;
+            Interlocked.Increment(ref Requests);
+            if (pending != null)
+            {
+                token.Register(() => pending.TrySetCanceled());
+                return pending.Task;
+            }
             return Task.FromResult(new HttpResponseMessage(Status) {Content = new StringContent(Content)});
         }
     }
@@ -60,7 +71,7 @@ internal static class ReleaseUpdateTests
         using (var service = (IDisposable)Activator.CreateInstance(Updates, Instance, null,
             new object[] {new Reply {Status = status, Content = json}}, null))
         {
-            var task = (Task)Updates.GetMethod("LatestAsync", Instance).Invoke(service, null);
+            var task = (Task)Updates.GetMethod("LatestAsync", Instance).Invoke(service, new object[]{CancellationToken.None});
             task.GetAwaiter().GetResult();
             return task.GetType().GetProperty("Result").GetValue(task, null);
         }
@@ -330,10 +341,103 @@ internal static class ReleaseUpdateTests
         }
     }
 
+    static void WaitFor(Func<bool> ready)
+    {
+        var frame = new DispatcherFrame();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+        poll.Tick += delegate { if (ready() || clock.ElapsedMilliseconds > 5000) frame.Continue = false; };
+        poll.Start();
+        try { Dispatcher.PushFrame(frame); }
+        finally { poll.Stop(); }
+        if (!ready()) throw new TimeoutException("Update check did not reach the expected state.");
+    }
+
+    static void AutomaticChecks()
+    {
+        var serializer = new DataContractJsonSerializer(typeof(UserSettings));
+        using (var stream = new MemoryStream(Encoding.UTF8.GetBytes("{\"ShowUpdateBadge\":false}")))
+        {
+            var old = (UserSettings)serializer.ReadObject(stream);
+            Require(new UserSettings().AutoCheckUpdates && old.AutoCheckUpdates && !old.ShowUpdateBadge,
+                "new and existing profiles check automatically, independent of the badge preference");
+        }
+
+        var settings = new UserSettings { AutoCheckUpdates = false };
+        using (var stream = new MemoryStream())
+        {
+            serializer.WriteObject(stream, settings);
+            stream.Position = 0;
+            settings = (UserSettings)serializer.ReadObject(stream);
+        }
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        int writes = 0;
+        try
+        {
+            using (var platform = new PlatformServices(true))
+            using (var ui = new DesktopUi(platform,settings,delegate {writes++;},delegate {}))
+            {
+                var reply = new Reply { Status = HttpStatusCode.OK, Content = Body("v999.0.0",false,false) };
+                var service = typeof(DesktopUi).GetField("releases",Instance);
+                ((IDisposable)service.GetValue(ui)).Dispose();
+                service.SetValue(ui,Activator.CreateInstance(Updates,Instance,null,new object[]{reply},null));
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+                typeof(DesktopUi).GetField("releaseTimer",Instance).SetValue(ui,timer);
+                var prefs = (Window)Activator.CreateInstance(Product.GetType("Lunaris.Preferences",true),Instance,null,new object[]{ui},null);
+                typeof(DesktopUi).GetField("preferences",Instance).SetValue(ui,prefs);
+                var view = (FrameworkElement)prefs.Content;
+                var auto = (CheckBox)view.FindName("AutoCheckUpdates");
+                var check = (Button)view.FindName("CheckUpdates");
+                var status = (TextBlock)view.FindName("UpdateResult");
+                typeof(DesktopUi).GetMethod("CheckUpdates",Instance).Invoke(ui,new object[]{false,false});
+                Require(auto.IsChecked == false && check.IsEnabled && reply.Requests == 0 && status.Text.Length > 0,
+                    "manual-only mode survives serialization and skips startup and timer checks");
+                check.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                WaitFor(() => check.IsEnabled);
+                Require(reply.Requests == 1 && status.Text.Contains("999.0.0") && !timer.IsEnabled,
+                    "manual check shows an available release without rearming automatic checks");
+
+                reply.Pending = new TaskCompletionSource<HttpResponseMessage>();
+                auto.IsChecked = true;
+                WaitFor(() => reply.Requests == 2);
+                auto.IsChecked = false;
+                WaitFor(() => check.IsEnabled);
+                Require(writes == 2 && reply.Pending.Task.IsCanceled && !timer.IsEnabled && status.Text.Contains("999.0.0") &&
+                    !settings.AutoCheckUpdates && settings.ShowUpdateBadge,
+                    "disabling checks cancels the pending background request and preserves the previous result and badge setting");
+
+                reply.Pending = new TaskCompletionSource<HttpResponseMessage>();
+                auto.IsChecked = true;
+                WaitFor(() => reply.Requests == 3);
+                auto.IsChecked = false;
+                reply.Pending = null;
+                reply.Status = HttpStatusCode.NotFound;
+                auto.IsChecked = true;
+                WaitFor(() => check.IsEnabled);
+                Require(reply.Requests == 4 && timer.IsEnabled && !status.Text.Contains("999.0.0"),
+                    "quickly re-enabling schedules one immediate check and resumes polling");
+                auto.IsChecked = false;
+                Require(!timer.IsEnabled && check.IsEnabled, "disabling checks stops the running timer");
+
+                reply.Pending = new TaskCompletionSource<HttpResponseMessage>();
+                check.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                WaitFor(() => reply.Requests == 5);
+                auto.IsChecked = true;
+                auto.IsChecked = false;
+                reply.Pending.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(reply.Content) });
+                WaitFor(() => check.IsEnabled);
+                Require(reply.Requests == 5 && !timer.IsEnabled && status.Text.Contains("999.0.0"),
+                    "switching automatic checks never cancels or duplicates a pending manual check");
+            }
+        }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+    }
+
     [STAThread]
     public static int Main()
     {
-        try { Responses(); Downloads(); Rollback(); Surfaces(); return 0; }
+        try { Responses(); Downloads(); Rollback(); Surfaces(); AutomaticChecks(); return 0; }
         catch (Exception ex) { Console.WriteLine(ex); return 1; }
     }
 }

@@ -8,6 +8,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 
 namespace Lunaris
@@ -44,7 +45,8 @@ namespace Lunaris
                     try
                     {
                         if (command) return Has(args, "--exit") ? 0 : 2;
-                        var settings = SettingsStore.Load();
+                        string notice;
+                        var settings = SettingsStore.Load(out notice);
                         Loc.Use(settings.Language);
                         SettingsStore.CheckPortableProfile();
                         // Two different test profiles can share a desktop only when previewing.
@@ -53,7 +55,7 @@ namespace Lunaris
                         {
                             if (!preview && !shellOwner)
                                 throw new InvalidOperationException(Loc.Get("OtherProfile"));
-                            return Run(name, preview, settings);
+                            return Run(name, preview, settings, notice);
                         }
                     }
                     finally { instance.ReleaseMutex(); }
@@ -111,7 +113,39 @@ namespace Lunaris
             return 3;
         }
 
-        private static int Run(string name, bool preview, UserSettings settings)
+        private static void ShowSettingsNotice(string notice)
+        {
+            string message = Loc.Get(notice);
+            var panel = new StackPanel { Margin = new Thickness(DesignTokens.SpaceGroup) };
+            var window = new Window {
+                Title = "Lunaris Dock", WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                ShowActivated = false, ResizeMode = ResizeMode.NoResize, SizeToContent = SizeToContent.Height,
+                Width = Math.Min(440, SystemParameters.WorkArea.Width), UseLayoutRounding = true,
+                Background = Appearance.Surface, Foreground = Appearance.Text, FontFamily = UiFonts.Text,
+                FontSize = DesignTokens.Body * Appearance.TextScale, Content = panel
+            };
+            Visuals.Identify(window, "SettingsRecovery", message);
+            panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(new TextBox {
+                Text = SettingsStore.ProfileDirectory, IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
+                Background = Appearance.Panel, Foreground = Appearance.Text, BorderBrush = Appearance.Border,
+                MaxLines = 4, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Padding = new Thickness(DesignTokens.SpaceControl), Margin = new Thickness(0, 12, 0, 12)
+            });
+            var close = Visuals.Button("SettingsRecovery.Close", Loc.Get("Close"));
+            close.HorizontalAlignment = HorizontalAlignment.Right;
+            close.Background = SystemParameters.HighContrast ? SystemColors.HighlightBrush : Appearance.Selection;
+            if (SystemParameters.HighContrast) close.Foreground = SystemColors.HighlightTextBrush;
+            close.Content = new TextBlock { Text = Loc.Get("Close"), Margin = new Thickness(16, 7, 16, 7) };
+            close.Click += delegate { window.Close(); };
+            window.PreviewKeyDown += delegate(object sender, System.Windows.Input.KeyEventArgs e) {
+                if (e.Key == System.Windows.Input.Key.Escape) window.Close();
+            };
+            panel.Children.Add(close);
+            window.Show();
+        }
+
+        private static int Run(string name, bool preview, UserSettings settings, string notice)
         {
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
@@ -179,6 +213,7 @@ namespace Lunaris
                     platform.ApplyWindowsStart(hideWindowsStart);
                     toggleWait = DispatchSignal(toggle, app.Dispatcher, ui.ToggleLaunchpad);
                     quitWait = DispatchSignal(quit, app.Dispatcher, ui.Exit);
+                    if (notice != null) ShowSettingsNotice(notice);
                     return app.Run();
                 }
                 finally

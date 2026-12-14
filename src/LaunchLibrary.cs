@@ -40,6 +40,8 @@ namespace Lunaris
     {
         [DataMember] public string Parent;
         [DataMember] public List<string> Items;
+        // Old profiles only stored an order when the user arranged the folder manually.
+        [DataMember(EmitDefaultValue=false)] public bool Alphabetical;
     }
 
     public sealed class LibraryItem
@@ -145,7 +147,7 @@ namespace Lunaris
         {
             var order = Order(folderId);
             var ranks = new Dictionary<string,int>(Eq);
-            if (order != null) foreach (string id in order.Items) ranks[id]=ranks.Count;
+            if (order != null && !order.Alphabetical) foreach (string id in order.Items) ranks[id]=ranks.Count;
             return entries.Values.Where(item => Eq.Equals(item.ParentId,folderId))
                 .OrderBy(item => { int index; return ranks.TryGetValue(item.Id,out index) ? index : Int32.MaxValue; })
                 .ThenByDescending(item => item.IsFolder).ThenBy(item => item.Name,StringComparer.CurrentCultureIgnoreCase)
@@ -162,14 +164,30 @@ namespace Lunaris
             return true;
         }
         private LibraryOrder Order(string folderId) { return saved.Orders.FirstOrDefault(o => Eq.Equals(o.Parent,folderId)); }
-        public bool ManualOrder(string folderId) { return Order(folderId)!=null; }
+        public bool ManualOrder(string folderId)
+        {
+            var order = Order(folderId);
+            return order != null && !order.Alphabetical;
+        }
+
         public bool SetManualOrder(string folderId)
         {
-            if (!IsParent(folderId) || ManualOrder(folderId)) return false;
-            saved.Orders.Add(new LibraryOrder { Parent=folderId,Items=Children(folderId).Select(i=>i.Id).ToList() });
+            if (!IsParent(folderId)) return false;
+            var order = Order(folderId);
+            if (order == null)
+                saved.Orders.Add(new LibraryOrder { Parent=folderId,Items=Children(folderId).Select(i=>i.Id).ToList() });
+            else if (order.Alphabetical) order.Alphabetical = false;
+            else return false;
             return true;
         }
-        public bool SortByName(string folderId) { return saved.Orders.RemoveAll(o=>Eq.Equals(o.Parent,folderId))!=0; }
+
+        public bool SortByName(string folderId)
+        {
+            var order = Order(folderId);
+            if (order == null || order.Alphabetical) return false;
+            order.Alphabetical = true;
+            return true;
+        }
 
         private void Place(LibraryItem item,string parent)
         {
@@ -211,18 +229,37 @@ namespace Lunaris
             var before=Find(beforeId);
             if (item==null || !CanParent(item,parentId) || Eq.Equals(id,beforeId) ||
                 (beforeId!=null && (before==null || !Eq.Equals(before.ParentId,parentId)))) return false;
-            // Materialize newly installed items in current visual order. Keep records for
-            // temporarily unavailable programs so offline/reinstalled apps retain their slots.
-            SetManualOrder(parentId);
-            var dest=Order(parentId).Items;
-            var known=new HashSet<string>(dest,Eq);
-            foreach (var child in Children(parentId)) if(known.Add(child.Id)) dest.Add(child.Id);
-            if (!Eq.Equals(item.ParentId,parentId))
+            bool sameParent = Eq.Equals(item.ParentId,parentId);
+            var order = Order(parentId);
+            var visible = Children(parentId).Select(child => child.Id);
+            if (order == null)
+            {
+                order = new LibraryOrder { Parent=parentId, Items=visible.ToList() };
+                saved.Orders.Add(order);
+            }
+            else if (order.Alphabetical && (sameParent || beforeId != null))
+            {
+                // A new drag or keyboard reorder starts from what is on screen. Keep
+                // unavailable applications in their slots when replacing the visible order.
+                var ids = new Queue<string>(visible);
+                var present = new HashSet<string>(ids,Eq);
+                for (int i=0; i<order.Items.Count; ++i)
+                    if (present.Contains(order.Items[i])) order.Items[i] = ids.Dequeue();
+                order.Items.AddRange(ids);
+                order.Alphabetical = false;
+            }
+            else
+            {
+                var known = new HashSet<string>(order.Items,Eq);
+                foreach (string child in visible) if (known.Add(child)) order.Items.Add(child);
+            }
+            if (!sameParent)
             {
                 var old=Order(item.ParentId);
                 if (old!=null) old.Items.RemoveAll(v=>Eq.Equals(v,id));
                 Place(item,parentId);
             }
+            var dest = order.Items;
             dest.RemoveAll(v=>Eq.Equals(v,id));
             int index=beforeId==null ? -1 : dest.FindIndex(v=>Eq.Equals(v,beforeId));
             dest.Insert(index<0?dest.Count:index,id);

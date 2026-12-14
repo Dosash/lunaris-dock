@@ -5,6 +5,8 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -27,6 +29,9 @@ namespace Lunaris
         private readonly Border headerRule = new Border();
         private readonly Border searchFrame = new Border();
         private readonly TextBox search = new TextBox();
+        private readonly Button clearSearch;
+        private readonly TextBlock layoutHint;
+        private string selectionBeforeSearch;
         private readonly Button findFiles;
         private readonly Button addToEmptyFolder;
         private readonly TextBlock title, placeholder, searchGlyph, empty;
@@ -119,20 +124,28 @@ namespace Lunaris
             title.TextTrimming = TextTrimming.CharacterEllipsis;
             title.Margin = new Thickness(0, 0, 8, 0);
             Visuals.Identify(title, "Launchpad.Title", title.Text);
+            AutomationProperties.SetLiveSetting(title, AutomationLiveSetting.Polite);
             var heading = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             breadcrumb = Text("", 12);
             breadcrumb.TextTrimming = TextTrimming.CharacterEllipsis;
             breadcrumb.Visibility = Visibility.Collapsed;
             Visuals.Identify(breadcrumb, "Launchpad.Folder.Path", Loc.Get("FolderPath"));
             heading.Children.Add(breadcrumb);
+            layoutHint = Text("", DesignTokens.Caption);
+            layoutHint.Margin = title.Margin;
+            layoutHint.TextTrimming = TextTrimming.CharacterEllipsis;
+            layoutHint.Visibility = Visibility.Collapsed;
+            AutomationProperties.SetAutomationId(layoutHint, "Launchpad.Search.Layout");
+            heading.Children.Add(layoutHint);
             heading.Children.Add(title);
             Grid.SetColumn(heading,1); header.Children.Add(heading);
 
             searchFrame.Width = 220; searchFrame.Height = 32; searchFrame.VerticalAlignment = VerticalAlignment.Center;
             searchFrame.CornerRadius = new CornerRadius(14); searchFrame.BorderThickness = new Thickness(1);
-            var field = new Grid { Margin = new Thickness(9,0,8,0) };
+            var field = new Grid { Margin = new Thickness(9,0,4,0) };
             field.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
             field.ColumnDefinitions.Add(new ColumnDefinition());
+            field.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             searchGlyph = Glyph("\uE721",12); field.Children.Add(searchGlyph);
             placeholder = Text(Loc.Get("Search")+"  ·  Ctrl+F",14);
             placeholder.TextTrimming=TextTrimming.CharacterEllipsis;
@@ -142,7 +155,16 @@ namespace Lunaris
             search.Padding = new Thickness(0); Visuals.Identify(search,"Search",Loc.Get("SearchApps"));
             search.MaxLength = 1024;
             search.IsKeyboardFocusedChanged += delegate { PaintSearchFrame(); };
-            Grid.SetColumn(search,1); field.Children.Add(search); searchFrame.Child = field;
+            Grid.SetColumn(search,1); field.Children.Add(search);
+            clearSearch = Visuals.Button("Launchpad.Search.Clear", Loc.Get("ClearSearch"));
+            clearSearch.Width = clearSearch.Height = 24;
+            clearSearch.Visibility = Visibility.Collapsed;
+            clearSearch.Content = Glyph("\uE711", DesignTokens.Caption);
+            clearSearch.ToolTip = Visuals.Tip(Loc.Get("ClearSearch") + "  ·  Alt+←");
+            AutomationProperties.SetAcceleratorKey(clearSearch, "Alt+Left");
+            clearSearch.Click += delegate { ClearSearch(); };
+            Grid.SetColumn(clearSearch,2); field.Children.Add(clearSearch);
+            searchFrame.Child = field;
             Grid.SetColumn(searchFrame,2); header.Children.Add(searchFrame);
             more = Visuals.Button("Launchpad.More",Loc.Get("Actions")); more.Width = 35; more.Height = 32;
             more.Margin = new Thickness(7,0,0,0);
@@ -180,7 +202,15 @@ namespace Lunaris
             Grid.SetRow(pager,3); layout.Children.Add(pager);
             surface.Children.Add(shadow); surface.Children.Add(glass); Content = surface;
             PreviewMouseDown += delegate { if (!glass.IsMouseOver && IsOpen) Dismiss(); };
-            search.TextChanged += delegate { if (!opening && !clearingQuery) { selected = 0; RefreshCatalog(); } };
+            search.TextChanged += delegate {
+                if (opening || clearingQuery) return;
+                bool searching = !String.IsNullOrWhiteSpace(search.Text);
+                if (!globalQuery && searching)
+                    selectionBeforeSearch = results.Count == 0 ? null : results[selected].Id;
+                if (searching) selected = 0;
+                RefreshCatalog(searching ? null : selectionBeforeSearch);
+                if (!searching) selectionBeforeSearch = null;
+            };
             PreviewKeyDown += OnKey;
             PreviewMouseWheel += delegate(object sender, MouseWheelEventArgs e) {
                 if (EditingFolder || e.Delta == 0) return;
@@ -240,9 +270,9 @@ namespace Lunaris
             headerRule.BorderBrush = Translucent(Appearance.Muted,57);
             title.Foreground = Appearance.Text; searchGlyph.Foreground = Appearance.Muted; placeholder.Foreground = Appearance.Muted;
             placeholder.FontSize = search.FontSize = DesignTokens.Body * Appearance.TextScale;
-            breadcrumb.FontSize = DesignTokens.Caption * Appearance.TextScale;
+            layoutHint.FontSize = breadcrumb.FontSize = DesignTokens.Caption * Appearance.TextScale;
             searchFrame.Height = Math.Max(32,Math.Ceiling(search.FontSize * 1.5 + 8));
-            breadcrumb.Foreground = Appearance.Muted;
+            clearSearch.Foreground = layoutHint.Foreground = breadcrumb.Foreground = Appearance.Muted;
             search.Foreground = Appearance.Text; search.CaretBrush = Appearance.Text; search.SelectionBrush = Appearance.Selection;
             var material = Appearance.Glass;
             searchFrame.Background = material == null ? Translucent(Appearance.Panel,143) : material.Group;
@@ -254,6 +284,39 @@ namespace Lunaris
             addToEmptyFolder.Foreground = Appearance.Text;
             addToEmptyFolder.Background = Appearance.Selection;
             BuildPills(); RenderPage(); UpdateEditorTheme();
+        }
+
+        private void ClearSearch()
+        {
+            search.Clear();
+            Keyboard.Focus(search);
+        }
+
+        private void ResetSearch()
+        {
+            selectionBeforeSearch = null;
+            clearingQuery = true;
+            try { search.Clear(); } finally { clearingQuery = false; }
+        }
+
+        private void UpdateSearchHeader()
+        {
+            bool hasText = search.Text.Length != 0;
+            clearSearch.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
+            placeholder.Visibility = hasText ? Visibility.Collapsed : Visibility.Visible;
+            layoutHint.Visibility = correctedQuery == null ? Visibility.Collapsed : Visibility.Visible;
+            string hint = correctedQuery == null ? "" : Loc.Format("SearchLayoutMatch", correctedQuery);
+            if (layoutHint.Text != hint) {
+                layoutHint.Text = hint;
+                layoutHint.ToolTip = hint.Length == 0 ? null : Visuals.Tip(hint);
+            }
+            string announcement = hint.Length == 0 ? title.Text : title.Text + ". " + hint;
+            if (AutomationProperties.GetName(title) == announcement) return;
+            AutomationProperties.SetName(title, announcement);
+            if (IsVisible && AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged)) {
+                var peer = UIElementAutomationPeer.CreatePeerForElement(title);
+                if (peer != null) peer.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            }
         }
 
         private void PaintSearchFrame()
@@ -280,21 +343,25 @@ namespace Lunaris
             if (material != null)
             {
                 glass.BorderBrush = material.Rim;
-                if (backdrop == null) { glass.Background = material.Pane; return; }
                 var optics = new DrawingGroup();
                 using (var dc = optics.Open())
                 {
                     var bounds = new Rect(0, 0, 1, 1);
                     // Blend the refracted sample with the live desktop underneath.
-                    dc.PushOpacity(.55);
-                    dc.DrawImage(LaunchGlass.Refract(backdrop), bounds);
-                    dc.Pop();
-                    dc.PushOpacity(.66);
+                    if (backdrop != null) {
+                        dc.PushOpacity(.55);
+                        dc.DrawImage(LaunchGlass.Refract(backdrop), bounds);
+                        dc.Pop();
+                    }
+                    dc.PushOpacity(backdrop == null ? 1 : .66);
                     dc.DrawRectangle(material.Pane, null, bounds);
                     dc.Pop();
-                    // Folder forms put small captions directly on the lens. Give that
-                    // surface enough tint for the captions over a bright desktop.
-                    if (EditingFolder) dc.DrawRectangle(Translucent(Appearance.Surface,160),null,bounds);
+                    // The strongest reflection sits directly under the breadcrumb and
+                    // search hint. Tint it more than the centre to retain the live glass.
+                    Color top = Appearance.Surface.Color, body = top;
+                    top.A = (byte)(EditingFolder || Appearance.Dark ? 160 : 84);
+                    body.A = (byte)(EditingFolder ? 160 : 84);
+                    dc.DrawRectangle(new LinearGradientBrush(top, body, new Point(0,0), new Point(0,.36)),null,bounds);
                 }
                 var lens = new DrawingBrush(optics) { Stretch = Stretch.Fill };
                 lens.Freeze();
@@ -366,7 +433,7 @@ namespace Lunaris
             try {
                 var hwnd = new WindowInteropHelper(this).EnsureHandle();
                 CloseEditor(false);
-                selected = 0; category = "All"; folderId = destination; search.Clear();
+                selected = 0; category = "All"; folderId = destination; ResetSearch();
                 BuildPills(); Reposition(screen);
                 if (Appearance.Motion && !origin.IsEmpty && !reverse) {
                     PrepareComposition(hwnd, true);

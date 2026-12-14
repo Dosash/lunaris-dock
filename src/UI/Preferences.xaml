@@ -252,6 +252,10 @@
                        TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
           </WrapPanel>
           <Border Style="{StaticResource Line}"/>
+          <CheckBox x:Name="AutoCheckUpdates" AutomationProperties.AutomationId="AutoCheckUpdates"
+                    Content="{DynamicResource Strings.AutoCheckUpdates}" ToolTip="{DynamicResource Strings.AutoCheckUpdatesHint}"
+                    AutomationProperties.HelpText="{DynamicResource Strings.AutoCheckUpdatesHint}"/>
+          <Border Style="{StaticResource Line}"/>
           <CheckBox x:Name="ShowUpdateBadge" AutomationProperties.AutomationId="ShowUpdateBadge"
                     Content="{DynamicResource Strings.ShowUpdateBadge}"/>
           <Border Style="{StaticResource Line}"/>

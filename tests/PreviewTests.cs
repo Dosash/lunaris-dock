@@ -708,6 +708,9 @@ internal static partial class PreviewTests
         if(close.X<bounds.Left+bounds.Width*.8 || close.Y>bounds.Top+bounds.Height*.2)
             throw new Exception("Settings close button is not in the upper-right corner.");
         Toggle(settings,"LiquidGlass",true);
+        Toggle(settings,"AutoCheckUpdates",false);
+        Until(() => !SettingsStore.Load().AutoCheckUpdates && SettingsStore.Load().ShowUpdateBadge,
+            "background checks can be disabled independently of the badge");
         Toggle(settings,"ShowUpdateBadge",false);
         Until(() => SettingsStore.Load().LiquidGlass && SettingsStore.Load().Theme == "custom",
             "Liquid Glass can be enabled over a custom palette");
@@ -729,12 +732,16 @@ internal static partial class PreviewTests
         settings=OpenSettings(Screen.PrimaryScreen);
         var glass = (TogglePattern)Find(settings,AE.AutomationIdProperty,"LiquidGlass").GetCurrentPattern(TogglePattern.Pattern);
         var badge = (TogglePattern)Find(settings,AE.AutomationIdProperty,"ShowUpdateBadge").GetCurrentPattern(TogglePattern.Pattern);
+        var updates = (TogglePattern)Find(settings,AE.AutomationIdProperty,"AutoCheckUpdates").GetCurrentPattern(TogglePattern.Pattern);
+        Until(() => updates.Current.ToggleState == ToggleState.Off && Find(settings,AE.AutomationIdProperty,"CheckUpdates").Current.IsEnabled,
+            "manual checks are available after restarting with automatic checks off");
         Until(() => badge.Current.ToggleState == ToggleState.Off, "restarted settings restore the release badge preference");
         Until(() => settings.Current.Name == "Lunaris — Settings" && glass.Current.ToggleState == ToggleState.On,
             "restart restores the selected language and glass material");
         SelectLanguage(settings, "ru", "Настройки", "Пуск");
         Toggle(settings, "LiquidGlass", false);
         Toggle(settings, "ShowUpdateBadge", true);
+        Toggle(settings, "AutoCheckUpdates", true);
         Until(() => !SettingsStore.Load().LiquidGlass, "standard material restored while settings are open");
         var native=(TogglePattern)Find(settings,AE.AutomationIdProperty,"HideWindowsStart").GetCurrentPattern(TogglePattern.Pattern);
         var restoredSize=(RangeValuePattern)Find(settings,AE.AutomationIdProperty,"DockSize").GetCurrentPattern(RangeValuePattern.Pattern);
@@ -749,6 +756,18 @@ internal static partial class PreviewTests
         Toggle(settings,"HideWindowsStart",false);
         Until(()=>!SettingsStore.Load().HideWindowsStart,"native Start preference re-enabled in preview profile");
         CloseSettings(settings);
+        Stop();
+        // Only the disposable LUNARIS_PROFILE created by this test is used here.
+        string profile = SettingsStore.ProfileDirectory;
+        SettingsStore.Save(SettingsStore.Load());
+        File.WriteAllText(Path.Combine(profile,"settings.json"), "{\"Library\":{\"Folders\":[]}");
+        Start();
+        var notice = WaitFor(() => Window("SettingsRecovery"), "recovery notice opens alongside the usable preview Dock");
+        ((InvokePattern)Find(notice,AE.AutomationIdProperty,"SettingsRecovery.Close")
+            .GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Until(() => Window("SettingsRecovery") == null && SettingsStore.Load().Size == 72 &&
+            Directory.GetFiles(profile,"settings.corrupt-*.json").Length == 1,
+            "recovered profile keeps its settings and archives the damaged file");
     }
     static AE[] Tiles(AE pad)
     {
@@ -830,6 +849,7 @@ internal static partial class PreviewTests
         Click(Find(pad,AE.AutomationIdProperty,"Launchpad.Folder.Back"),false);
         Click(WaitFor(target,"back returns to the parent of the drop destination"),true);
         Click(Action("Launchpad.Folder.Remove"),false);
+        Click(WaitFor(()=>Find(pad,AE.AutomationIdProperty,"Launchpad.Folder.ConfirmRemove"),"confirm nested folder removal"),false);
         Until(()=>Buttons(pad,"Launchpad.App").Select(t=>t.Current.Name).SequenceEqual(names),
             "removing the nested folder restores its app to the alphabetized parent");
     }
@@ -896,6 +916,35 @@ internal static partial class PreviewTests
         }
     }
 
+    static void CheckLibrarySearch(AE pad, string folderName)
+    {
+        RootCatalog(pad);
+        var search = Find(pad,AE.AutomationIdProperty,"Search");
+        var field = (ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern);
+        var second = Find(pad,AE.AutomationIdProperty,"Launchpad.Page.2");
+        if (second != null && !second.Current.IsOffscreen) Click(second,false);
+        var before = Tiles(pad).Select(item => item.Current.Name).ToArray();
+        const string typed = "дгтфкшы йф ащдвук";
+        search.SetFocus();
+        field.SetValue(typed);
+        Until(delegate {
+            var hint = Find(pad,AE.AutomationIdProperty,"Launchpad.Search.Layout");
+            return hint != null && !hint.Current.IsOffscreen && hint.Current.Name == "В другой раскладке · lunaris qa folder" &&
+                field.Current.Value == typed && Tiles(pad).First().Current.Name == folderName;
+        }, "layout correction finds the folder and explains the match without editing the query");
+        Click(Find(pad,AE.AutomationIdProperty,"Launchpad.Search.Clear"),false);
+        Until(() => field.Current.Value == "" && search.Current.HasKeyboardFocus &&
+              Tiles(pad).Select(item => item.Current.Name).SequenceEqual(before),
+              "clearing search restores the previous page and keyboard focus");
+        field.SetValue("folder lunaris qa");
+        Until(() => Tiles(pad).First().Current.Name == folderName &&
+            Find(pad,AE.AutomationIdProperty,"Launchpad.Title").Current.Name == "Найдено 1",
+            "words in any order give a direct match with a result count");
+        Keys("%{LEFT}");
+        Until(() => field.Current.Value == "" && Tiles(pad).Select(item => item.Current.Name).SequenceEqual(before),
+            "Alt+Left clears the query and returns to the previous page");
+    }
+
     static void CheckLibrary()
     {
         var pad=OpenLaunchpad();
@@ -950,6 +999,7 @@ internal static partial class PreviewTests
         Click(Find(pad,AE.AutomationIdProperty,"Launchpad.More"),false);
         Click(Action("Launchpad.Action.CreateFolder"),false);
         FillFolderName(pad,folderName);
+        CheckLibrarySearch(pad,folderName);
         var folder=LibraryFolder(pad,folderName);
         if(!folder.Current.ItemStatus.Contains("Личная папка")) throw new Exception("New folder is not a personal folder.");
         Click(folder,true);
@@ -1011,9 +1061,22 @@ internal static partial class PreviewTests
         var sorted=reverse.OrderBy(n=>n,StringComparer.CurrentCultureIgnoreCase).ToArray();
         Until(()=>Buttons(pad,"Launchpad.App").Select(t=>t.Current.Name).SequenceEqual(sorted),
               "alphabetical sort applied to folder contents");
+        Click(Find(pad,AE.AutomationIdProperty,"Launchpad.More"),false);
+        Click(Action("Launchpad.Sort.Manual"),false);
+        Until(()=>Buttons(pad,"Launchpad.App").Select(t=>t.Current.Name).SequenceEqual(reverse),
+              "manual sort restores the saved order");
+        Click(Find(pad,AE.AutomationIdProperty,"Launchpad.More"),false);
+        Click(Action("Launchpad.Sort.Alphabetical"),false);
         DragIntoNestedFolder(pad,sorted);
         Click(LibraryFolder(pad,renamed),true);
         Click(Action("Launchpad.Folder.Remove"),false);
+        WaitFor(()=>Find(pad,AE.AutomationIdProperty,"Launchpad.Folder.ConfirmRemove"),"removing a pinned folder requires confirmation");
+        Keys("{ESC}");
+        Until(()=>SettingsStore.Load().Pins.Contains(folderKey) && Buttons(pad,"Launchpad.Folder").Any(f=>f.Current.Name==renamed),
+            "cancelling removal preserves the folder and its Dock pin");
+        Click(LibraryFolder(pad,renamed),true);
+        Click(Action("Launchpad.Folder.Remove"),false);
+        Click(Find(pad,AE.AutomationIdProperty,"Launchpad.Folder.ConfirmRemove"),false);
         Until(()=>!Buttons(Window("Dock"),"Dock.Folder").Any(f=>f.Current.Name==renamed) &&
             !SettingsStore.Load().Pins.Any(key=>key.StartsWith("dock-folder:")), "deleting the folder also removes its Dock pin");
         foreach(var name in reverse)

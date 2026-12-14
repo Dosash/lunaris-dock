@@ -20,14 +20,20 @@ namespace Lunaris
             editor.Resources["LibraryField"] = Appearance.Glass == null ? Appearance.Panel : Appearance.Glass.Group;
             editor.Resources["LibraryStroke"] = Appearance.Glass == null ? Appearance.Border : Appearance.Glass.Rim;
             editor.Resources["LibraryAccent"] = Appearance.Selection;
+            editor.Resources["LibraryButtonEdge"] = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : Brushes.Transparent;
         }
 
-        private Grid BeginEditor(string heading, string detail)
+        private void ShowEditor()
         {
             navigation.Cancel();
             layout.Visibility = Visibility.Collapsed;
             editor.Children.Clear(); editor.Visibility = Visibility.Visible; editorSubmit = null;
             PaintGlass();
+        }
+
+        private Grid BeginEditor(string heading, string detail)
+        {
+            ShowEditor();
             var panel = new Grid { Margin = new Thickness(5,9,5,8) };
             panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             panel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -87,6 +93,8 @@ namespace Lunaris
             label.SetResourceReference(TextBlock.ForegroundProperty, "LibraryText");
             button.Content = label;
             button.SetResourceReference(Control.BackgroundProperty, primary ? "LibraryAccent" : "LibraryField");
+            button.BorderThickness = new Thickness(1);
+            button.SetResourceReference(Control.BorderBrushProperty, "LibraryButtonEdge");
             button.Click += delegate { action(); };
             return button;
         }
@@ -98,6 +106,44 @@ namespace Lunaris
             footer.Children.Add(EditorButton(cancelId, Loc.Get("Cancel"), false, delegate { CloseEditor(true); }));
             Grid.SetRow(footer,4); panel.Children.Add(footer);
             return footer;
+        }
+
+        private void ConfirmRemoveFolder(LibraryItem item)
+        {
+            ShowEditor();
+            var panel = new StackPanel { MaxWidth = 440, VerticalAlignment = VerticalAlignment.Center };
+            editor.Children.Add(new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false });
+            panel.Children.Add(ui.IconArt(IconForItem(item), 64));
+            var heading = Text(Loc.Get("RemoveFolderTitle"), DesignTokens.Title);
+            heading.FontFamily = UiFonts.Display;
+            heading.FontWeight = FontWeights.SemiBold;
+            heading.TextAlignment = TextAlignment.Center;
+            heading.TextWrapping = TextWrapping.Wrap;
+            heading.Margin = new Thickness(0,16,0,4);
+            panel.Children.Add(heading);
+            var name = Text(item.Name, DesignTokens.Section);
+            name.TextAlignment = TextAlignment.Center;
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            name.ToolTip = Visuals.Tip(FolderPath(item.Id));
+            panel.Children.Add(name);
+            string message = Loc.Get("RemoveFolderHint");
+            if (ui.Pinned(DockItem.FolderPrefix + item.Id)) message += " " + Loc.Get("RemovePinnedFolderHint");
+            var hint = Text(message, DesignTokens.Body);
+            hint.SetResourceReference(TextBlock.ForegroundProperty, "LibraryMuted");
+            hint.TextAlignment = TextAlignment.Center;
+            hint.TextWrapping = TextWrapping.Wrap;
+            hint.Margin = new Thickness(8,12,8,24);
+            panel.Children.Add(hint);
+            var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            var cancel = EditorButton("Launchpad.Folder.Cancel", Loc.Get("Cancel"), true, delegate { CloseEditor(true); });
+            actions.Children.Add(cancel);
+            actions.Children.Add(EditorButton("Launchpad.Folder.ConfirmRemove", Loc.Get("RemoveFolderConfirm"), false, delegate {
+                CloseEditor(true);
+                RemoveFolder(item);
+            }));
+            panel.Children.Add(actions);
+            Keyboard.Focus(cancel);
         }
 
         private void EditFolderName(LibraryItem previous, string parentId)

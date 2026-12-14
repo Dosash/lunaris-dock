@@ -79,6 +79,7 @@ namespace Lunaris
             BindSwitch("Magnify", () => ui.Settings.Magnify, v => ui.Settings.Magnify = v);
             BindSwitch("LiquidGlass", () => ui.Settings.LiquidGlass, v => ui.Settings.LiquidGlass = v);
             BindSwitch("ShowStatusBar", () => ui.Settings.ShowStatusBar, v => ui.Settings.ShowStatusBar = v);
+            BindSwitch("AutoCheckUpdates", () => ui.Settings.AutoCheckUpdates, ui.SetAutoCheckUpdates, refreshDesktop: false);
             BindSwitch("ShowUpdateBadge", () => ui.Settings.ShowUpdateBadge, v => ui.Settings.ShowUpdateBadge = v);
             BindSwitch("HideDockWhenCovered", () => ui.Settings.HideDockWhenCovered, v => ui.Settings.HideDockWhenCovered = v);
             BindSwitch("Startup", () => ui.Settings.Startup, v => ui.Settings.Startup = v);
@@ -166,7 +167,7 @@ namespace Lunaris
 
         private T Part<T>(string name) where T : DependencyObject { return (T)view.FindName(name); }
 
-        private void BindSwitch(string name, Func<bool> read, Action<bool> update)
+        private void BindSwitch(string name, Func<bool> read, Action<bool> update, bool refreshDesktop = true)
         {
             var box = Part<CheckBox>(name);
             box.IsChecked = read();
@@ -176,8 +177,8 @@ namespace Lunaris
                 PaintSwitch(box, box.IsLoaded && Appearance.Motion);
                 if (syncStyle || value == read()) return;
                 update(value);
-                ui.Changed();
-                RefreshStylePreview();
+                if (refreshDesktop) { ui.Changed(); RefreshStylePreview(); }
+                else ui.Persist();
                 if (read() != value) box.IsChecked = read();
             };
             box.Checked += changed;
@@ -271,7 +272,8 @@ namespace Lunaris
             install.IsEnabled = !ui.UpdateBusy && ui.UpdateSupported && release != null && release.Package != null;
             string message = ui.UpdateMessage == "UpdateDownloading" ? Loc.Format("UpdateDownloading", ui.DownloadPercent) :
                 ui.UpdateMessage == null ? null : Loc.Get(ui.UpdateMessage);
-            Part<TextBlock>("UpdateResult").Text = message ?? (release == null ? "" : Loc.Format("UpdateFound", release.Version));
+            Part<TextBlock>("UpdateResult").Text = message ?? (release != null ? Loc.Format("UpdateFound", release.Version) :
+                ui.Settings.AutoCheckUpdates ? "" : Loc.Get("UpdatesManualOnly"));
             if (release == null) return;
             var detail = Part<TextBlock>("UpdateDetail");
             detail.Text = message ?? Loc.Get(release.Package == null ? "UpdateMissing" :

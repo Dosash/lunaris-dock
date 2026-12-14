@@ -64,7 +64,9 @@
         </figure>
         <dl>
           <dt>查找应用</dt>
-          <dd>输入名称的一部分，单击匹配的结果。搜索框为空时，可以浏览<strong>全部</strong>、<strong>已固定</strong>、<strong>已打开</strong>、<strong>实用工具</strong>或<strong>多媒体</strong>。如果刚安装的应用还没出现，选择<strong>操作</strong> → <strong>刷新应用列表</strong>。</dd>
+          <dd>输入部分名称、任意顺序的多个关键词或各单词的首字母。例如，输入 <code>vsc</code> 就能找到 Visual Studio Code。完全匹配的结果排在最前面。可以省略变音符号，输入俄语时也可以用 е 代替 ё。如果没有匹配项，启动菜单会尝试另一种键盘布局（俄语或英语），找到结果时会显示提示。搜索框中的原文保持不变。</dd>
+          <dt>返回应用列表</dt>
+          <dd>单击搜索框中的 <strong>×</strong> 或按 <kbd>Alt</kbd> + <kbd>←</kbd> 可清空搜索框并返回之前的页面。搜索框为空时，可以浏览<strong>全部</strong>、<strong>已固定</strong>、<strong>已打开</strong>、<strong>实用工具</strong>或<strong>多媒体</strong>。如果刚安装的应用还没出现，选择<strong>操作</strong> → <strong>刷新应用列表</strong>。</dd>
           <dt>使用键盘</dt>
           <dd>按 <kbd>Ctrl</kbd> + <kbd>F</kbd> 回到搜索框，用方向键选择磁贴，按 <kbd>Enter</kbd> 打开，按 <kbd>Esc</kbd> 关闭启动菜单。可以用鼠标滚轮、翻页按钮或 <kbd>Page Up</kbd> 和 <kbd>Page Down</kbd> 翻页。<kbd>Ctrl</kbd> + <kbd>Home</kbd> 跳到第一个结果，<kbd>Ctrl</kbd> + <kbd>End</kbd> 跳到最后一个。按 <kbd>Shift</kbd> + <kbd>F10</kbd> 打开所选磁贴的菜单。</dd>
           <dt>查找文件或打开 Windows 工具</dt>
@@ -77,9 +79,9 @@
           <dt>创建个人文件夹</dt>
           <dd>在启动菜单中选择<strong>操作</strong> → <strong>新建文件夹…</strong>，或按 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd>。输入名称并单击<strong>创建</strong>。要创建子文件夹，请先打开上一级文件夹。</dd>
           <dt>添加应用并调整顺序</dt>
-          <dd>右键单击文件夹，选择<strong>添加应用…</strong>，搜索应用并确认选择。要移动磁贴，可将它拖到目标文件夹图标的中央，或选择<strong>移至文件夹…</strong>。在<strong>操作</strong>菜单中，可选择<strong>按名称排序</strong>或<strong>手动排序</strong>。手动排序时，可将磁贴拖到相邻两项之间，使用<strong>前移</strong>或<strong>后移</strong>，也可以按住 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> 再按左、右方向键。</dd>
+          <dd>右键单击文件夹，选择<strong>添加应用…</strong>，搜索应用并确认选择。要移动磁贴，可将它拖到目标文件夹图标的中央，或选择<strong>移至文件夹…</strong>。选择<strong>操作 → 按名称排序</strong>后，Dock 会记住该文件夹中原有的排列顺序。即使重启 Dock，选择<strong>手动排序</strong>也能恢复原来的顺序。手动排序时，可将磁贴拖到相邻两项之间，使用<strong>前移</strong>或<strong>后移</strong>，也可以按住 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> 再按左、右方向键。</dd>
           <dt>返回上一级、重命名或移除文件夹</dt>
-          <dd>单击即可打开文件夹。单击返回按钮或按 <kbd>Alt</kbd> + <kbd>←</kbd> 可返回上一级，选择<strong>全部</strong>可返回最上层。要为个人文件夹重命名，请打开其右键菜单或按 <kbd>F2</kbd>。选择<strong>删除文件夹并移回其中的内容</strong>后，文件夹里的项目会移到上一级。</dd>
+          <dd>单击即可打开文件夹。单击返回按钮或按 <kbd>Alt</kbd> + <kbd>←</kbd> 可返回上一级，选择<strong>全部</strong>可返回最上层。要为个人文件夹重命名，请打开其右键菜单或按 <kbd>F2</kbd>。选择<strong>删除文件夹并移回其中的内容</strong>并确认后，磁贴会移到上一级。文件和应用都会保留。</dd>
         </dl>
       </section>
       <section id="status" tabindex="-1">
@@ -182,7 +184,9 @@
           <dt>设置自动启动或迁移配置</dt>
           <dd>在<strong>桌面</strong>中启用<strong>登录 Windows 时启动</strong>后，程序坞将在下次登录时启动。便携版的常规配置保存在 <code>Data\Profile</code>，预览配置保存在 <code>Data\Preview</code>。复制整个解压后的文件夹即可迁移固定项目、文件夹、图标和设置。</dd>
           <dt>查看版本</dt>
-          <dd>在<strong>关于 Lunaris Dock</strong>中可查看版本、访问项目主页、支持开发者、<strong>检查更新</strong>或关闭开始按钮上的更新标记。出现箭头标记时，右键单击开始按钮并打开<strong>设置</strong>。在窗口顶部，可以查看发行说明或单击<strong>更新</strong>。Dock 会下载、验证并安装更新，然后保留你的设置并自动重启。</dd>
+          <dd>在<strong>关于 Lunaris Dock</strong>中可查看版本、访问项目主页并支持开发者。开启<strong>自动检查更新</strong>后，Dock 会在启动时和之后每隔 6 小时访问 GitHub 检查更新。开始按钮上的更新标记可单独设置。即使关闭自动检查，也可以单击<strong>检查更新</strong>。</dd>
+          <dt>安装更新</dt>
+          <dd>出现箭头标记时，右键单击开始按钮并打开<strong>设置</strong>。在窗口顶部，可以查看发行说明或单击<strong>更新</strong>。Dock 会下载、验证并安装更新，然后保留你的设置并自动重启。</dd>
           <dt>通过快捷方式或命令行打开启动菜单</dt>
           <dd>程序坞运行时，用同一份可执行文件运行 <code>LunarisDock.exe --toggle</code> 可打开或关闭启动菜单，运行 <code>LunarisDock.exe --exit</code> 可退出。要控制预览实例，请在相应命令中添加 <code>--preview</code>，以便使用预览配置。</dd>
         </dl>

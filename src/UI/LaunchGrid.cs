@@ -16,10 +16,12 @@ namespace Lunaris
         private static readonly string[] Utilities = { "calculator", "calc.exe", "калькулятор", "clock", "часы", "терминал",
             "terminal", "cmd", "powershell", "параметры", "settings", "notepad", "блокнот", "snipping", "ножницы",
             "taskmgr", "диспетчер задач", "charmap", "таблица символов", "regedit", "проводник", "explorer",
-            "быстрая помощь", "quick assist", "security", "безопасность", "control panel", "панель управления" };
+            "быстрая помощь", "quick assist", "security", "безопасность", "control panel", "панель управления",
+            "windowsalarms", "controlpanel", "screensketch", "quickassist", "sechealthui" };
         private static readonly string[] Media = { "photo", "фотограф", "paint", "camera", "камера", "music",
             "музыка", "player", "плеер", "проигрыватель", "video", "видео", "clipchamp", "spotify",
-            "подкаст", "podcast", "recorder", "звукозапись", "vlc", "photoshop", "lightroom" };
+            "подкаст", "podcast", "recorder", "звукозапись", "vlc", "photoshop", "lightroom",
+            "foto", "musik", "música", "kamera", "cámara", "照片", "相机", "音乐", "视频" };
 
         private void BuildPills()
         {
@@ -54,7 +56,7 @@ namespace Lunaris
                     Navigate(LaunchLibrary.Root, child);
                     return;
                 }
-                category = id; folderId = LaunchLibrary.Root; selected = 0; search.Clear(); BuildPills(); RefreshCatalog(); Keyboard.Focus(search);
+                category = id; folderId = LaunchLibrary.Root; selected = 0; ResetSearch(); BuildPills(); RefreshCatalog(); Keyboard.Focus(search);
             };
             pills.Children.Add(pill);
         }
@@ -65,6 +67,8 @@ namespace Lunaris
             return terms.Any(term => text.IndexOf(term,StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
+        private string correctedQuery;
+
         internal void RefreshCatalog()
         {
             RefreshCatalog(null);
@@ -74,18 +78,17 @@ namespace Lunaris
         {
             navigation.Cancel();
             wheelRemainder = 0;
-            var words = search.Text.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            if (globalQuery != (words.Length > 0)) { globalQuery = words.Length > 0; BuildPills(); }
+            string query = search.Text.Trim();
+            if (globalQuery != (query.Length > 0)) { globalQuery = query.Length > 0; BuildPills(); }
+            correctedQuery = null;
             var pins = ui.DockPins(true, out library);
             if (folderId != LaunchLibrary.Root && library.Find(folderId) == null) folderId = LaunchLibrary.Root;
             IEnumerable<LibraryItem> items;
-            if (words.Length > 0)
+            if (globalQuery)
             {
                 var running = ui.Windows.Where(window => window.App != null).Select(window => window.App);
                 var apps = ui.Catalog.Concat(pins.Where(pin => pin.App != null).Select(pin => pin.App)).Concat(running).Select(ForApp);
-                items = library.Folders().Concat(apps)
-                    .Where(item => words.All(word => item.Name.IndexOf(word, StringComparison.CurrentCultureIgnoreCase) >= 0))
-                    .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase);
+                items = LaunchSearch.Find(library.Folders().Concat(apps), query, out correctedQuery);
             }
             else
             {
@@ -109,7 +112,6 @@ namespace Lunaris
                 if (index >= 0) selected = index;
             }
             selected = Math.Max(0,Math.Min(selected,results.Count-1));
-            placeholder.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             RenderPage();
         }
 
@@ -157,7 +159,7 @@ namespace Lunaris
                 tile.PreviewMouseDown += delegate { selected=index; MarkSelection(); };
                 tile.Click += delegate { if (!dragging) { selected=index; MarkSelection(); OpenItem(item, art); } };
                 AutomationProperties.SetItemStatus(tile,status);
-                if (search.Text.Trim().Length != 0 && item.ParentId != LaunchLibrary.Root)
+                if (globalQuery && item.ParentId != LaunchLibrary.Root)
                     tile.ToolTip = Visuals.Tip(item.Name + "\n" + FolderPath(item.ParentId));
                 ui.MarkIconButton(tile, icon);
                 AttachLibraryMenu(tile, item);
@@ -166,12 +168,12 @@ namespace Lunaris
                 frames.Add(frame); grid.Children.Add(tile);
             }
             empty.Visibility = results.Count==0 ? Visibility.Visible : Visibility.Collapsed;
-            findFiles.Visibility = results.Count == 0 && search.Text.Trim().Length != 0 ? Visibility.Visible : Visibility.Collapsed;
+            findFiles.Visibility = results.Count == 0 && globalQuery ? Visibility.Visible : Visibility.Collapsed;
             addToEmptyFolder.Visibility = results.Count == 0 && BrowsingFolder && folderId != LaunchLibrary.Root &&
                 !ui.CatalogLoading ? Visibility.Visible : Visibility.Collapsed;
             if (results.Count==0)
                 empty.Text = ui.CatalogLoading ? Loc.Get("LoadingApps") : ui.CatalogError!=null ?
-                    Loc.Get("LoadAppsError") : search.Text.Trim().Length>0 ? Loc.Get("NoResults") :
+                    Loc.Get("LoadAppsError") : globalQuery ? Loc.Get("NoResults") :
                     category=="Pinned" ? Loc.Get("NoPinned") :
                     category=="Open" ? Loc.Get("NoOpen") : folderId != LaunchLibrary.Root ? Loc.Get("EmptyFolder") : Loc.Get("NoApps");
             MarkSelection(); RenderPager();
@@ -238,6 +240,9 @@ namespace Lunaris
                 return;
             }
             if (HandleLibraryKey(e)) return;
+            // Leave word navigation and text selection to the focused search box.
+            if (search.IsKeyboardFocused && search.Text.Length != 0 && (e.Key == Key.Left || e.Key == Key.Right) &&
+                ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0 || results.Count == 0)) return;
             int offset=0;
             switch(e.Key) {
                 case Key.Escape: Dismiss(); break;

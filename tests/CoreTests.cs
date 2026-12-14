@@ -23,12 +23,20 @@ internal class CoreTests
         Console.WriteLine("PASS " + label);
     }
 
+    static UserSettings LoadWithNotice(string expected)
+    {
+        var args = new object[] { null };
+        var result = (UserSettings)typeof(SettingsStore).GetMethod("Load", InternalStatic).Invoke(null, args);
+        Require((string)args[0] == expected, "profile notice: " + (expected ?? "none"));
+        return result;
+    }
+
     static void Settings(string profile)
     {
         Environment.SetEnvironmentVariable("LUNARIS_PROFILE", profile);
         var languages = new[] { "en", "ru", "de", "es", "zh-CN" };
         CheckLanguageResources(languages);
-        var first = SettingsStore.Load();
+        var first = LoadWithNotice(null);
         Require(first.ShowStatusBar && first.IconDesigns.Count == 0, "new profiles show the status bar and retain original artwork");
         var defaultLanguage = first.Language;
         Require(first.ShowUpdateBadge, "new profile shows available release badges");
@@ -80,10 +88,32 @@ internal class CoreTests
         SettingsStore.Save(restored);
         Require(SettingsStore.Load().Pins.Count == 0 && !SettingsStore.Load().InitializePins && SettingsStore.Load().Size == 48, "user can unpin every item");
         var path = Path.Combine(profile, "settings.json");
+        var mainBytes = File.ReadAllBytes(path);
+        var backupBytes = File.ReadAllBytes(path + ".bak");
+        Func<string[]> damaged = () => Directory.GetFiles(profile, "settings.corrupt-*.json");
         using (var locked = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-            Require(SettingsStore.Load().Pins.Count == 2, "read backup when the main file is exclusively locked");
-        File.WriteAllText(path, "{broken");
-        Require(SettingsStore.Load().Pins.Count == 2, "last valid backup after truncated settings");
+            Require(LoadWithNotice("SettingsBackupInUse").Pins.Count == 2, "read backup when the main file is exclusively locked");
+        Require(damaged().Length == 0 && File.ReadAllBytes(path).SequenceEqual(mainBytes) &&
+            File.ReadAllBytes(path + ".bak").SequenceEqual(backupBytes), "locked settings are never archived as damaged");
+        File.WriteAllText(path + ".bak", "{\"Pins\":[\"one\",\"two\"],\"FutureField\":true}", Encoding.UTF8);
+        backupBytes = File.ReadAllBytes(path + ".bak");
+        File.WriteAllText(path, "{\"Size\":40");
+        var recovered = LoadWithNotice("SettingsRestored");
+        Require(recovered.Pins.Count == 2 && File.ReadAllBytes(path).SequenceEqual(backupBytes) &&
+            File.ReadAllText(damaged().Single()) == "{\"Size\":40", "retain the truncated object and restore exact backup bytes");
+        recovered.Size = 50;
+        SettingsStore.Save(recovered);
+        Require(LoadWithNotice(null).Size == 50 && File.ReadAllBytes(path + ".bak").SequenceEqual(backupBytes),
+            "first save after recovery keeps the backup including unknown fields and its BOM");
+        File.Delete(path);
+        Require(LoadWithNotice("SettingsRestored").Pins.Count == 2 && File.ReadAllBytes(path).SequenceEqual(backupBytes) &&
+            damaged().Length == 1, "missing primary is rebuilt from the backup without an extra damaged file");
+        foreach (var encoding in new Encoding[] { Encoding.UTF8, Encoding.Unicode, Encoding.BigEndianUnicode })
+        {
+            File.WriteAllText(path, "  {\"Size\":39,\"Pins\":[\"} \\\" { \\\\ }\"]} \r\n", encoding);
+            Require(SettingsStore.Load().Size == 39 && damaged().Length == 1,
+                "read BOM, whitespace and escaped braces in strings for " + encoding.WebName);
+        }
         File.WriteAllText(path, "{\"Pins\":[\"legacy\"]}");
         var old = SettingsStore.Load();
         Require(old.BrightnessPresets != null && old.BrightnessPresets.Count == 0,
@@ -116,9 +146,29 @@ internal class CoreTests
         old = SettingsStore.Load();
         Require(languages.Contains(old.Language), "unknown language resolves to a supported translation");
         Require(old.Theme=="system" && old.Monitor=="primary","unknown theme and empty monitor resolve to defaults");
-        File.WriteAllText(path, "{");
-        File.WriteAllText(path + ".bak", "{");
-        Require(!SettingsStore.Load().ReplaceTaskbar, "both files damaged: safe defaults");
+        File.WriteAllText(path, "{\"Size\":\"invalid\"}");
+        File.WriteAllText(path + ".bak", "[]");
+        using (var locked = File.Open(path + ".bak", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            bool failed = false;
+            try { SettingsStore.Load(); }
+            catch (IOException) { failed = true; }
+            Require(failed && damaged().Length == 1 && File.Exists(path), "unreadable backup prevents a destructive reset");
+        }
+        var reset = LoadWithNotice("SettingsReset");
+        Require(!reset.ReplaceTaskbar && reset.InitializePins && reset.Size == 48, "both files damaged: safe defaults");
+        SettingsStore.Save(reset);
+        Require(damaged().Length == 3 && damaged().Select(File.ReadAllText).OrderBy(s => s, StringComparer.Ordinal)
+            .SequenceEqual(new[] { "[]", "{\"Size\":\"invalid\"}", "{\"Size\":40" }) && !File.Exists(path + ".bak"),
+            "all damaged copies are retained separately across saves and excluded from backup rotation");
+        Require(LoadWithNotice(null).InitializePins, "recovery does not repeat on a healthy restart");
+        File.WriteAllText(path + ".bak", "{\"Size\":65}");
+        foreach (var incomplete in new[] { "{\"Size\":52,\"Library\":{\"Folders\":[]}", "{\"Size\":52}{}" })
+        {
+            File.WriteAllText(path, incomplete);
+            Require(LoadWithNotice("SettingsRestored").Size == 65 && damaged().Any(f => File.ReadAllText(f) == incomplete),
+                "only a single complete JSON object can replace backup settings");
+        }
     }
 
     static void CheckLanguageResources(string[] languages)
@@ -184,8 +234,28 @@ internal class CoreTests
         lib=new LaunchLibrary(settings,apps);
         Require(lib.Children(custom).Select(i=>i.Id).Take(3).SequenceEqual(new[]{two,three,one}),
                 "manual order retains unavailable application slots when a new app is moved");
-        Require(lib.SortByName(custom) && !lib.ManualOrder(custom) && lib.Children(custom).First().IsFolder &&
-                lib.SetManualOrder(custom) && lib.ManualOrder(custom),"alphabetical and explicit manual ordering can be switched");
+        var manual = lib.Children(custom).Select(i=>i.Id).ToArray();
+        Require(lib.SortByName(custom) && !lib.SortByName(custom) && !lib.ManualOrder(custom) &&
+                lib.Children(custom).First().IsFolder, "alphabetical view shows folders first without a second change");
+        SettingsStore.Save(settings);
+        settings=SettingsStore.Load();
+        lib=new LaunchLibrary(settings,apps);
+        Require(!lib.ManualOrder(custom) && lib.Children(custom).First().IsFolder &&
+                lib.SetManualOrder(custom) && lib.ManualOrder(custom) && !lib.SetManualOrder(custom) &&
+                lib.Children(custom).Select(i=>i.Id).SequenceEqual(manual),
+                "switching back after restart restores the exact manual order");
+        lib.SortByName(custom);
+        offline=new LaunchLibrary(settings,apps.Where(a=>a.Id!="three"));
+        var displayed=offline.Children(custom).Select(i=>i.Id).ToList();
+        displayed.Remove(two);
+        displayed.Insert(1,two);
+        Require(offline.Move(two,custom,displayed[2]) && offline.ManualOrder(custom) &&
+                offline.Children(custom).Select(i=>i.Id).SequenceEqual(displayed),
+                "a fresh reorder uses alphabetical positions, not the previously saved layout");
+        lib=new LaunchLibrary(settings,apps);
+        Require(lib.Children(custom).Select(i=>i.Id).Contains(three) &&
+                lib.Children(custom).Where(i=>i.Id!=three).Select(i=>i.Id).SequenceEqual(displayed),
+                "reordering in alphabetical view retains temporarily unavailable apps");
         Require(lib.DeleteFolder(custom) && lib.Find(one).ParentId==root && lib.Find(inside).ParentId==root &&
                 lib.Find(tools).ParentId==root && lib.Find(vendor).ParentId==tools && lib.Find(custom)==null,
                 "deleting a custom folder returns its contents without deleting applications or subfolders");
@@ -267,7 +337,12 @@ internal class CoreTests
                     refreshFor.Invoke(null, new object[] {settings});
                     Require((glass.GetValue(null,null) != null) == !SystemParameters.HighContrast,
                         "glass material follows the enabled Windows transparency and high-contrast settings");
-                    if (!SystemParameters.HighContrast) CheckStartGlass(settings);
+                    if (!SystemParameters.HighContrast) {
+                        CheckStartGlass(settings);
+                        settings.Theme = "dark";
+                        refreshFor.Invoke(null, new object[] {settings});
+                        CheckStartGlass(settings);
+                    }
                     simulated.SetValue("EnableTransparency", 0, RegistryValueKind.DWord);
                     refreshFor.Invoke(null, new object[] {settings});
                     Require(glass.GetValue(null,null) == null && settings.LiquidGlass,
@@ -382,7 +457,9 @@ internal class CoreTests
             {
                 var glass = (Border)type.GetField("glass",InternalInstance).GetValue(pad);
                 glass.Child = null; // Sample the pane between controls, including the shadow behind it.
-                var sample = BitmapSource.Create(8,8,96,96,PixelFormats.Bgr32,null,new byte[8*8*4],32);
+                bool dark = settings.Theme == "dark";
+                var pixels = Enumerable.Repeat(dark ? (byte)255 : (byte)0,8*8*4).ToArray();
+                var sample = BitmapSource.Create(8,8,96,96,PixelFormats.Bgr32,null,pixels,32);
                 type.GetField("backdrop",InternalInstance).SetValue(pad,sample);
                 type.GetMethod("PaintGlass",InternalInstance).Invoke(pad,null);
                 var surface = (FrameworkElement)pad.Content;
@@ -393,6 +470,25 @@ internal class CoreTests
                 var pixel = new byte[4];
                 frame.CopyPixels(new Int32Rect(100,90,1,1),pixel,4,0);
                 Require(pixel[3] > 80 && pixel[3] < 240, "the Start pane with a refracted sample still shows the live background through its centre");
+                var appearance = type.Assembly.GetType("Lunaris.Appearance",true);
+                var hint = (TextBlock)type.GetField("layoutHint", InternalInstance).GetValue(pad);
+                var ink = ((SolidColorBrush)hint.Foreground).Color;
+                var visual = new DrawingVisual();
+                var bounds = new Rect(0,0,100,100);
+                using (var dc = visual.RenderOpen()) {
+                    dc.DrawRectangle(dark ? Brushes.White : Brushes.Black,null,bounds);
+                    dc.DrawRectangle(glass.Background,null,bounds);
+                }
+                frame = new RenderTargetBitmap(100,100,96,96,PixelFormats.Pbgra32);
+                frame.Render(visual);
+                double worst = 21;
+                for (int y=3; y<=16; ++y) {
+                    frame.CopyPixels(new Int32Rect(18,y,1,1),pixel,4,0);
+                    var bg = Color.FromRgb(pixel[2],pixel[1],pixel[0]);
+                    worst = Math.Min(worst,(double)appearance.GetMethod("Contrast",InternalStatic).Invoke(null,new object[]{ink,bg}));
+                }
+                Require(worst >= 4.5, "Start search hint over " + settings.Theme + " glass " +
+                    worst.ToString("F2",CultureInfo.InvariantCulture) + ":1");
             }
             finally { pad.Close(); }
         }

@@ -64,7 +64,9 @@
         </figure>
         <dl>
           <dt>Find an app</dt>
-          <dd>Type part of its name and click a result. With the search field empty, choose <strong>All</strong>, <strong>Pinned</strong>, <strong>Open</strong>, <strong>Utilities</strong> or <strong>Media</strong>. Choose <strong>Actions → Refresh apps</strong> if a newly installed app is missing.</dd>
+          <dd>Type part of a name, several words in any order, or initials such as <code>vsc</code> for Visual Studio Code. Exact matches come first. You can omit accents and use Russian е in place of ё. If nothing matches, Start tries the other keyboard layout (English or Russian) and shows a hint when it finds a match. Your text stays in the search field.</dd>
+          <dt>Return to the app list</dt>
+          <dd>Click <strong>×</strong> in the search field or press <kbd>Alt</kbd> + <kbd>←</kbd> to clear the query and return to your previous page. With the field empty, choose <strong>All</strong>, <strong>Pinned</strong>, <strong>Open</strong>, <strong>Utilities</strong> or <strong>Media</strong>. Choose <strong>Actions → Refresh apps</strong> if a newly installed app is missing.</dd>
           <dt>Navigate with the keyboard</dt>
           <dd>Press <kbd>Ctrl</kbd> + <kbd>F</kbd> to focus search, use the arrows to select a tile, and press <kbd>Enter</kbd> to open it. <kbd>Esc</kbd> closes Start. Turn pages with the mouse wheel, page buttons, <kbd>Page Up</kbd> or <kbd>Page Down</kbd>. <kbd>Ctrl</kbd> + <kbd>Home</kbd> and <kbd>Ctrl</kbd> + <kbd>End</kbd> jump to the first and last results. <kbd>Shift</kbd> + <kbd>F10</kbd> opens the selected tile’s menu.</dd>
           <dt>Find a file or open Windows tools</dt>
@@ -77,9 +79,9 @@
           <dt>Create a personal folder</dt>
           <dd>In Start, choose <strong>Actions → New folder…</strong> or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd>. Enter a name and click <strong>Create</strong>. Open the parent folder first if you want to create a folder inside it.</dd>
           <dt>Add and arrange apps</dt>
-          <dd>Right-click a folder, choose <strong>Add apps…</strong>, find your apps and confirm the selection. Drag a tile onto the center of a folder or choose <strong>Move to folder…</strong>. The <strong>Actions</strong> menu offers alphabetical and manual order. To rearrange tiles, drag between neighbors, use <strong>Move earlier</strong> or <strong>Move later</strong>, or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> with the left or right arrow.</dd>
+          <dd>Right-click a folder, choose <strong>Add apps…</strong>, find your apps and confirm the selection. Drag a tile onto the center of a folder or choose <strong>Move to folder…</strong>. When you choose <strong>Actions → Alphabetical order</strong>, Dock remembers the folder’s previous arrangement. Choose <strong>Manual order</strong> to restore it, even after restarting Dock. To rearrange tiles, drag between neighbors, use <strong>Move earlier</strong> or <strong>Move later</strong>, or press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> with the left or right arrow.</dd>
           <dt>Go back, rename or remove a folder</dt>
-          <dd>Click a folder to open it. The back button and <kbd>Alt</kbd> + <kbd>←</kbd> move up one level. <strong>All</strong> returns to the root. Rename a personal folder from its menu or press <kbd>F2</kbd>. <strong>Remove folder and return its contents</strong> moves its items up one level.</dd>
+          <dd>Click a folder to open it. The back button and <kbd>Alt</kbd> + <kbd>←</kbd> move up one level. <strong>All</strong> returns to the root. Rename a personal folder from its menu or press <kbd>F2</kbd>. Choose <strong>Remove folder and return its contents</strong> and confirm. The tiles move up one level. Your files and apps stay intact.</dd>
         </dl>
       </section>
       <section id="status" tabindex="-1">
@@ -182,7 +184,9 @@
           <dt>Start at sign-in or move a profile</dt>
           <dd>Enable <strong>Launch at Windows sign-in</strong> under <strong>Desktop</strong> to start the Dock at your next sign-in. The portable version stores the normal profile in <code>Data\Profile</code> and the preview profile in <code>Data\Preview</code>. Copy the whole extracted folder to carry your pins, folders, artwork and settings to another computer.</dd>
           <dt>Check the installed version</dt>
-          <dd>Under <strong>About Lunaris Dock</strong>, you can see your version, visit the project, support the developer, select <strong>Check for updates</strong> or turn off the Start badge. When the arrow badge appears, right-click Start and open <strong>Settings</strong>. At the top, open the release notes or click <strong>Update</strong>. Dock downloads, verifies and installs the update, then restarts with your settings.</dd>
+          <dd>Under <strong>About Lunaris Dock</strong>, you can see your version, visit the project and support the developer. With <strong>Automatically check for updates</strong> enabled, Dock checks GitHub at startup and every 6 hours. You can control the Start badge separately and use <strong>Check for updates</strong> even when automatic checks are off.</dd>
+          <dt>Install an update</dt>
+          <dd>When the arrow badge appears, right-click Start and open <strong>Settings</strong>. At the top, open the release notes or click <strong>Update</strong>. Dock downloads, verifies and installs the update, then restarts with your settings.</dd>
           <dt>Control Start from a shortcut or command line</dt>
           <dd>While the Dock is running, run the same <code>LunarisDock.exe --toggle</code> to open or close Start, or <code>LunarisDock.exe --exit</code> to quit. Add <code>--preview</code> to target the preview profile.</dd>
         </dl>
