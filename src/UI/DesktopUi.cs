@@ -427,7 +427,7 @@ namespace Lunaris
             if (checkCover)
             {
                 fullscreen = Platform.FullscreenMonitor();
-                covered = Platform.CoveredScreens(Monitors);
+                covered = Platform.CoveredScreens(surfaces.Values.ToDictionary(s => s.Screen, s => s.Dock.PlateBounds));
                 nextCoverCheck = now + 280;
             }
             Point cursor;

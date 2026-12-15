@@ -104,12 +104,19 @@ internal static class DockArtMotionTests
             var type = Product.GetType("Lunaris.DockSurface", true);
             var dock = (Window)Activator.CreateInstance(type, hidden, null, new object[]{ui,screen}, null);
             var strip = (StackPanel)type.GetField("strip",hidden).GetValue(dock);
+            var plate = (Border)type.GetField("plate",hidden).GetValue(dock);
             Action render = () => type.GetMethod("Render",hidden | BindingFlags.DeclaredOnly).Invoke(dock,new object[]{screen});
             Action checkBounds = delegate {
                 dock.UpdateLayout();
                 var last = strip.Children.OfType<Button>().Last();
                 double end = last.TranslatePoint(new Point(last.ActualWidth, 0), dock).X;
                 Check(end <= dock.ActualWidth, "last Dock button fits inside the window (" + end + " / " + dock.ActualWidth + ")");
+                var area = (Rect)type.GetProperty("PlateBounds",hidden).GetValue(dock,null);
+                var origin = plate.TranslatePoint(new Point(),dock);
+                Check(Math.Abs(area.Width-plate.ActualWidth)<=1 && Math.Abs(area.Height-plate.ActualHeight)<=1 &&
+                    Math.Abs(area.Left-(bounds.Left+(bounds.Width-dock.Width)/2+origin.X))<=1 &&
+                    Math.Abs(area.Top-(bounds.Bottom-dock.Height+origin.Y))<=1,
+                    "auto-hide tracks the rendered plate and excludes transparent hover space");
             };
             try {
                 string appPath = System.IO.Path.Combine(Environment.SystemDirectory, "charmap.exe");

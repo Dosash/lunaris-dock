@@ -152,7 +152,7 @@ namespace Lunaris
         public void FocusWindow(IntPtr hwnd) { WindowList.Focus(hwnd); }
         public bool IsFullscreen() { return windows.IsFullscreen(); }
         internal IntPtr FullscreenMonitor() { return windows.FullscreenMonitor(false); }
-        internal HashSet<string> CoveredScreens(ScreenInfo[] screens) { return windows.CoveredScreens(screens); }
+        internal HashSet<string> CoveredScreens(Dictionary<ScreenInfo, System.Windows.Rect> docks) { return windows.CoveredScreens(docks); }
 
         internal void ApplyWindowsStart(bool redirect)
         {

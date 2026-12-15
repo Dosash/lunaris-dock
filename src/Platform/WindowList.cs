@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using WpfRect = System.Windows.Rect;
 
 namespace Lunaris
 {
@@ -133,46 +134,47 @@ namespace Lunaris
                 origin.X + client.Right >= monitor.Bounds.Right && origin.Y + client.Bottom >= monitor.Bounds.Bottom ? handle : IntPtr.Zero;
         }
 
-        internal HashSet<string> CoveredScreens(ScreenInfo[] screens)
+        internal HashSet<string> CoveredScreens(Dictionary<ScreenInfo, WpfRect> docks)
         {
             var covered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var decided = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var visited = new HashSet<IntPtr>();
-            // Walk explicit desktop Z-order. The foreground window alone describes only one
-            // display, and changes to a Dock popup must not discard the underlying app.
-            for (IntPtr hwnd = GetTopWindow(IntPtr.Zero); hwnd != IntPtr.Zero && visited.Add(hwnd) &&
-                decided.Count < screens.Length; hwnd = GetWindow(hwnd, 2))
+            // A smaller foreground window can leave another window visible under the Dock.
+            // Only stop checking a display once a window actually covers its Dock.
+            EnumWindows(delegate(IntPtr hwnd, IntPtr ignored)
             {
+                if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) return true;
                 uint pid;
                 GetWindowThreadProcessId(hwnd, out pid);
-                if (pid == owner || !IsWindowVisible(hwnd) || IsIconic(hwnd) || ShellWindow(hwnd)) continue;
+                if (pid == owner || ShellWindow(hwnd)) return true;
                 long exStyle = GetWindowLongPtr(hwnd, -20).ToInt64();
-                if ((exStyle & 0x08000080) != 0 || ((exStyle & 0x40000) == 0 && GetWindow(hwnd, 4) != IntPtr.Zero)) continue;
+                if ((exStyle & 0x08000080) != 0 || ((exStyle & 0x40000) == 0 && GetWindow(hwnd, 4) != IntPtr.Zero)) return true;
                 int cloaked;
-                if (DwmGetWindowAttribute(hwnd, 14, out cloaked, 4) == 0 && cloaked != 0) continue;
+                if (DwmGetWindowAttribute(hwnd, 14, out cloaked, 4) == 0 && cloaked != 0) return true;
                 Rect outer;
-                if (DwmGetWindowBounds(hwnd, 9, out outer, 16) != 0 && !GetWindowRect(hwnd, out outer)) continue;
+                if (DwmGetWindowBounds(hwnd, 9, out outer, 16) != 0 && !GetWindowRect(hwnd, out outer)) return true;
                 Rect client;
                 Point origin = new Point();
-                if (!GetClientRect(hwnd, out client) || !ClientToScreen(hwnd, ref origin)) continue;
-                var content = new System.Windows.Rect(origin.X, origin.Y, Math.Max(0,client.Right), Math.Max(0,client.Bottom));
-                var frame = new System.Windows.Rect(outer.Left, outer.Top, Math.Max(0,outer.Right-outer.Left),
-                                                    Math.Max(0,outer.Bottom-outer.Top));
+                if (!GetClientRect(hwnd, out client) || !ClientToScreen(hwnd, ref origin)) return true;
+                var content = new WpfRect(origin.X, origin.Y, Math.Max(0,client.Right), Math.Max(0,client.Bottom));
+                var frame = new WpfRect(outer.Left, outer.Top, Math.Max(0,outer.Right-outer.Left),
+                                        Math.Max(0,outer.Bottom-outer.Top));
+                content.Intersect(frame);
                 bool maximized = IsZoomed(hwnd);
                 IntPtr assigned = MonitorFromWindow(hwnd, 2);
-                foreach (var screen in screens)
+                foreach (var dock in docks)
                 {
-                    if (decided.Contains(screen.Id)) continue;
-                    var overlap = System.Windows.Rect.Intersect(screen.Bounds, frame);
+                    var screen = dock.Key;
+                    if (covered.Contains(screen.Id)) continue;
+                    // Ignore nonclient frames spilling a few pixels onto a neighbouring monitor.
+                    var overlap = WpfRect.Intersect(screen.Bounds, frame);
                     double threshold = 24 * screen.Scale;
-                    if (overlap.IsEmpty || overlap.Width < threshold || overlap.Height < threshold) continue;
-                    // Maximized nonclient frames sometimes spill a few pixels into a neighbour.
-                    // Only the substantial intersection above can make an ordinary window frontmost there.
-                    decided.Add(screen.Id);
-                    if (content.Contains(screen.Bounds) || (assigned == screen.Handle &&
-                        (maximized || frame.Contains(screen.WorkArea)))) covered.Add(screen.Id);
+                    if (overlap.Width < threshold || overlap.Height < threshold) continue;
+                    var obscured = WpfRect.Intersect(dock.Value, content);
+                    if ((obscured.Width > 0 && obscured.Height > 0) || content.Contains(screen.Bounds) ||
+                        (assigned == screen.Handle && (maximized || frame.Contains(screen.WorkArea))))
+                        covered.Add(screen.Id);
                 }
-            }
+                return covered.Count < docks.Count;
+            }, IntPtr.Zero);
             return covered;
         }
 
@@ -260,7 +262,6 @@ namespace Lunaris
         [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint source, uint target, bool attach);
         [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
         [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, int command);
-        [DllImport("user32.dll")] private static extern IntPtr GetTopWindow(IntPtr parent);
         [DllImport("user32.dll")] internal static extern bool GetWindowRect(IntPtr window, out Rect rect);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
         [DllImport("dwmapi.dll", EntryPoint="DwmGetWindowAttribute")] private static extern int DwmGetWindowBounds(IntPtr hwnd, int attr, out Rect rect, int bytes);

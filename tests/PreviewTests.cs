@@ -36,6 +36,7 @@ internal static partial class PreviewTests
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr process,ref uint length,StringBuilder value);
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr handle, out NativeRect r);
+    [DllImport("user32.dll")] static extern bool MoveWindow(IntPtr handle, int x, int y, int width, int height, bool repaint);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr handle, out NativeRect r);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr handle, ref Point point);
     [StructLayout(LayoutKind.Sequential)] struct NativeRect { public int Left,Top,Right,Bottom; }
@@ -311,6 +312,37 @@ internal static partial class PreviewTests
         Click(WaitFor(()=>Menu(title),"covered fixture is selectable by its unique title"),false);
         if(!StableFixtureFocus(target)) throw new Exception("Cannot activate the maximized test window through its Dock menu: "+DescribeFixtureFocus(target));
     }
+    static void CheckDockOverlap(IntPtr a, IntPtr b)
+    {
+        var screen = Screen.FromHandle(b);
+        var work = screen.WorkingArea;
+        var first = FixtureBounds(a);
+        var second = FixtureBounds(b);
+        int middle = work.Left + work.Width / 2;
+        int away = work.Top + work.Height / 2;
+        Action<IntPtr,Rectangle> move = (hwnd,rect) => {
+            if (!MoveWindow(hwnd,rect.Left,rect.Top,rect.Width,rect.Height,true) || FixtureBounds(hwnd)!=rect)
+                throw new Exception("Could not place the overlap fixture at " + rect);
+        };
+        // Reproduce the split without requiring Windows Snap or sending global shortcuts.
+        move(a, Rectangle.FromLTRB(work.Left,work.Top,middle,work.Bottom));
+        move(b, Rectangle.FromLTRB(middle,work.Top,work.Right,work.Bottom));
+        SetCursorPos(middle,away);
+        Until(()=>!IsZoomed(a) && !IsZoomed(b) && DockAt(screen)==null,
+            "two half-width windows hide the Dock without maximization");
+        Reveal(screen);
+        move(b,second);
+        SetCursorPos(middle,away);
+        Until(()=>GetForegroundWindow()==b && DockAt(screen)==null,
+            "leaving the edge hides the Dock while only the background left half overlaps it");
+        move(a,first);
+        Until(()=>DockAt(screen)!=null,"Dock returns when both windows are above it");
+        move(b,new Rectangle(middle-second.Width/2,work.Bottom-second.Height-16,second.Width,second.Height));
+        Until(()=>DockAt(screen)==null,"a floating window hides the Dock before reaching the bottom edge");
+        move(b,second);
+        Until(()=>DockAt(screen)!=null,"raising the floating window restores the Dock");
+    }
+
     static void CheckWindows()
     {
         string tag = "Lunaris-" + Guid.NewGuid().ToString("N");
@@ -335,6 +367,7 @@ internal static partial class PreviewTests
                     Click(WaitFor(()=>Menu(title), "group menu contains "+title),false);
                     Until(()=>GetForegroundWindow()==hwnd && !IsIconic(hwnd), "Dock activates exact HWND for " + title);
                 }
+                CheckDockOverlap(a,b);
                 var other=Screen.AllScreens.FirstOrDefault(s=>!s.Primary);
                 if(other!=null)
                 {

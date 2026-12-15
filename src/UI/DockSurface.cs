@@ -20,6 +20,7 @@ namespace Lunaris
         private readonly StackPanel strip = new StackPanel { Orientation = Orientation.Horizontal };
         private readonly Grid surface;
         private readonly Border plate;
+        private const double BottomInset = 2;
         private readonly TranslateTransform slide = new TranslateTransform();
         private readonly List<PinSlot> slots = new List<PinSlot>();
         // Rebuilding a button when its first window appears must keep its running animation.
@@ -49,6 +50,7 @@ namespace Lunaris
         internal bool Busy { get { return drag != null || (shownMenu != null && shownMenu.IsOpen); } }
         internal bool WantsPointer { get { return Busy || (revealed && IsMouseOver); } }
         internal bool IsRevealed { get { return revealed; } }
+        internal Rect PlateBounds { get; private set; }
 
         internal Rect LaunchButtonBounds(string folderId)
         {
@@ -130,7 +132,7 @@ namespace Lunaris
             surface.Children.Add(strip);
             // Layered windows hit-test their alpha channel. Keep the edge truly transparent
             // even when the soft shadow would leave one almost invisible pixel there.
-            Content = new Border { Child = surface, ClipToBounds = true, Margin = new Thickness(0, 0, 0, 2) };
+            Content = new Border { Child = surface, ClipToBounds = true, Margin = new Thickness(0, 0, 0, BottomInset) };
             ApplyTheme();
             AttachMenu(surface, FillMainMenu);
             surface.AllowDrop = true;
@@ -295,11 +297,18 @@ namespace Lunaris
             // WPF can still cache the plate's previous unconstrained measure.
             surface.InvalidateMeasure();
             surface.Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
+            // Use the resting plate in screen pixels, even while hidden or sliding.
+            // The HWND also includes transparent space for magnification and shadows.
+            double plateWidth = Math.Round(strip.DesiredSize.Width * screen.Scale);
+            double plateHeight = Math.Round(strip.DesiredSize.Height * screen.Scale);
+            double bottom = bounds.Bottom - Math.Round((surface.Margin.Bottom + BottomInset) * screen.Scale);
+            PlateBounds = new Rect(Math.Round(bounds.Left + (bounds.Width - plateWidth) / 2),
+                                   bottom - plateHeight, plateWidth, plateHeight);
             double width = Math.Min(bounds.Width, Math.Ceiling((surface.DesiredSize.Width + 2) * screen.Scale));
             // RenderTransforms do not participate in WPF measure. Reserve their
             // maximum rise plus the Start badge, a 3-DIP drag lift and rounding.
             double headroom = Math.Ceiling(art * (HoverScale - 1) + HoverLift + 6);
-            double height = Math.Min(bounds.Height, Math.Ceiling((surface.DesiredSize.Height + headroom + 2) * screen.Scale));
+            double height = Math.Min(bounds.Height, Math.Ceiling((surface.DesiredSize.Height + headroom + BottomInset) * screen.Scale));
             Action<double> place = w => screen.Place(this, new Rect(Math.Round(bounds.Left + (bounds.Width-w)/2), bounds.Bottom-height, w, height));
             // Allow departing icons to finish inside the old HWND. Transparent margins
             // on either side of the centred plate still pass clicks to the desktop.
