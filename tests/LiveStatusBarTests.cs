@@ -282,6 +282,33 @@ internal static partial class PreviewTests
         Console.WriteLine("PASS Windows reserved {0} physical pixels at the top of the monitor for Dock PID {1}",b.Bottom-b.Top,dock.Id);
     }
 
+    // Opt in explicitly. Remove just this Dock's reservation, keeping its HWND
+    // and monitor geometry intact, without restarting the user's Explorer.
+    static void CheckAppBarRecovery(AE bar)
+    {
+        var hwnd = new IntPtr(bar.Current.NativeWindowHandle);
+        var monitor = MonitorFromWindow(hwnd,0);
+        NativeRect bounds;
+        if (Owner(hwnd)!=dock.Id || !GetWindowRect(hwnd,out bounds) || monitor==IntPtr.Zero)
+            throw new Exception("Cannot identify the selected Dock's status bar.");
+        var request = new AppBarData { Size=Marshal.SizeOf(typeof(AppBarData)), Window=hwnd };
+        var data = new MonitorData { Size=Marshal.SizeOf(typeof(MonitorData)) };
+        if (SHAppBarMessage(1,ref request)==UIntPtr.Zero) throw new Exception("ABM_REMOVE failed.");
+        try {
+            if (!GetMonitorInfo(monitor,ref data) || data.Work.Top>=bounds.Bottom)
+                throw new Exception("The test did not reproduce a lost top reservation.");
+            Until(delegate {
+                return GetMonitorInfo(monitor,ref data) && data.Work.Top==bounds.Bottom &&
+                    data.Work.Bottom==data.Monitor.Bottom && Owner(hwnd)==dock.Id;
+            }, "Dock restores a lost top reservation without a TaskbarCreated broadcast");
+        } catch {
+            // Let older builds re-register even when the regression test fails.
+            int created=RegisterWindowMessage("TaskbarCreated");
+            if (created!=0 && Owner(hwnd)==dock.Id) PostMessage(hwnd,(uint)created,IntPtr.Zero,IntPtr.Zero);
+            throw;
+        }
+    }
+
     internal static void AttachToStatusBar(int dockId,int guardianId,string scenario,bool allowLegacyStart,bool requireMixedDpi)
     {
         SetProcessDpiAwarenessContext(new IntPtr(-4));
@@ -305,6 +332,12 @@ internal static partial class PreviewTests
                     throw new Exception("Unexpected Start button in the upper status bar.");
             }
             if(!allowLegacyStart) Console.WriteLine("PASS upper status bars have no Start button");
+            if(scenario=="AppBarRecovery") {
+                foreach(var item in bars) CheckAppBarRecovery(item);
+                System.Threading.Thread.Sleep(1500);
+                foreach(var item in bars) CheckAppBar(item);
+                return;
+            }
             var bar=bars.FirstOrDefault();
             try
             {

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -17,8 +18,8 @@ namespace Lunaris
         private readonly uint shellCreated = RegisterWindowMessage("TaskbarCreated");
         private ScreenInfo screen;
         private Rect last = Rect.Empty;
-        private DateTime retryAt = DateTime.MaxValue;
-        private bool registered, pending, disposed;
+        private readonly Stopwatch sinceAttempt = new Stopwatch();
+        private bool registered, retryPosition, renewRegistration, pending, disposed;
         internal double Bottom { get { return last.IsEmpty ? screen.Bounds.Top : last.Bottom; } }
 
         internal StatusBarPosition(Window window, ScreenInfo screen, bool preview)
@@ -33,7 +34,11 @@ namespace Lunaris
         {
             bool changed = !next.SameLayout(screen);
             screen = next;
-            if (changed || (!preview && (!registered || DateTime.UtcNow >= retryAt))) Position();
+            // Only a fresh monitor sample can confirm the reservation. An
+            // ABN_POSCHANGED callback may still see the pre-SETPOS work area.
+            bool canRetry = !preview && sinceAttempt.ElapsedMilliseconds >= 1000;
+            if (canRetry && registered && screen.WorkArea.Top < Bottom) renewRegistration = true;
+            if (changed || renewRegistration || (canRetry && (!registered || retryPosition))) Position();
         }
 
         private void Position()
@@ -41,9 +46,13 @@ namespace Lunaris
             if (disposed) return;
             var data = new AppBarData { Size = Marshal.SizeOf(typeof(AppBarData)), Window = source.Handle,
                 Callback = callback, Edge = 1 }; // ABE_TOP
-            if (!preview && !registered) {
+            if (!preview && (!registered || renewRegistration)) {
+                // Explorer can forget the bar without moving our HWND. Conversely,
+                // TaskbarCreated can arrive while the old registration still exists.
+                renewRegistration = false;
+                if (!last.IsEmpty) SHAppBarMessage(1, ref data); // ABM_REMOVE
                 registered = SHAppBarMessage(0, ref data) != UIntPtr.Zero;
-                if (registered) last = Rect.Empty;
+                last = Rect.Empty;
             }
             var bounds = registered ? screen.Bounds : screen.WorkArea;
             int height = Math.Max(1, (int)Math.Round(30 * screen.Scale));
@@ -51,9 +60,10 @@ namespace Lunaris
                 Top = (int)bounds.Top, Bottom = (int)bounds.Top + height };
             bool queried = !registered || PositionMessage(2, ref data); // ABM_QUERYPOS
             data.Bounds.Bottom = data.Bounds.Top + height;
-            if (queried && retryAt == DateTime.MaxValue && last == data.Bounds.Rect) return;
+            if (queried && !retryPosition && last == data.Bounds.Rect) return;
             bool reserved = !registered || (queried && PositionMessage(3, ref data)); // ABM_SETPOS
-            retryAt = reserved ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(1);
+            retryPosition = !reserved;
+            sinceAttempt.Restart();
             last = data.Bounds.Rect;
             screen.Place(window, last);
             if (registered && reserved) SHAppBarMessage(9, ref data); // ABM_WINDOWPOSCHANGED
@@ -74,7 +84,7 @@ namespace Lunaris
         private IntPtr OnMessage(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
             if (preview || disposed) return IntPtr.Zero;
-            if ((uint)msg == shellCreated) { registered = false; last = Rect.Empty; }
+            if ((uint)msg == shellCreated) renewRegistration = true;
             else if ((uint)msg != callback || w.ToInt32() != 1) return IntPtr.Zero; // ABN_POSCHANGED
             if (!pending) {
                 pending = true;
